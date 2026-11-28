@@ -35,6 +35,7 @@
 	});
 
 	let clearTimeoutId: number | undefined;
+	let restoreTouchFocusFrame: number | undefined;
 
 	function openSearch() {
 		if (clearTimeoutId !== undefined) {
@@ -54,14 +55,47 @@
 		}
 	}
 
-	onMount(() => () => window.clearTimeout(clearTimeoutId));
+	onMount(() => () => {
+		window.clearTimeout(clearTimeoutId);
+		if (restoreTouchFocusFrame !== undefined) cancelAnimationFrame(restoreTouchFocusFrame);
+	});
 
-	function handleOpenChange(nextOpen: boolean) {
+	function handleOpenChange(nextOpen: boolean, details?: Drawer.OpenChangeEventDetails) {
 		if (nextOpen) {
 			window.clearTimeout(clearTimeoutId);
 			return;
 		}
 		clearSearchWithDelay();
+
+		const opener = details?.trigger;
+		const event = details?.event;
+		if (
+			details?.reason !== "close-press" ||
+			!(event instanceof PointerEvent) ||
+			event.type !== "pointerup" ||
+			event.pointerType !== "touch" ||
+			!opener ||
+			!(event.target instanceof Element)
+		)
+			return;
+
+		const popup = event.target.closest("[data-drawer-popup]");
+		// A WebKit touch can send a click to the closing button after Drawer restores focus.
+		// Restore it again after that click, but don't override an intentional focus change.
+		if (restoreTouchFocusFrame !== undefined) cancelAnimationFrame(restoreTouchFocusFrame);
+		restoreTouchFocusFrame = requestAnimationFrame(() => {
+			restoreTouchFocusFrame = undefined;
+			const doc = opener.ownerDocument;
+			if (
+				open ||
+				!isMobile.current ||
+				!opener.isConnected ||
+				!opener.getClientRects().length ||
+				(doc.activeElement !== doc.body && !popup?.contains(doc.activeElement))
+			)
+				return;
+			opener.focus({ preventScroll: true });
+		});
 	}
 
 	function clearSearchWithDelay() {
