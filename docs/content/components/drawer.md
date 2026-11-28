@@ -22,6 +22,12 @@ description: A swipeable panel that slides in from the edge of the viewport.
 	let { schemas } = $props();
 </script>
 
+<Callout type="note" title="Preview API">
+
+Drawer is available as `unstable_Drawer`. Its API may change before it graduates from preview.
+
+</Callout>
+
 <ComponentPreview name="drawer-demo" componentName="Drawer" variant="preview">
 
 {#snippet preview()}
