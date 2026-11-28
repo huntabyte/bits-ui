@@ -2,4 +2,4 @@
 "bits-ui": minor
 ---
 
-New Component: Drawer (in preview)
+Add Drawer as a preview component. Import it as `unstable_Drawer`; the API may change before stabilization.
