@@ -343,6 +343,15 @@ export class TooltipRootState {
 			{ lazy: true }
 		);
 
+		// a disabled trigger ignores blur and pointer leave, so close here
+		watch(
+			() => this.disabled,
+			(disabled) => {
+				if (disabled && this.opts.open.current) this.handleClose();
+			},
+			{ lazy: true }
+		);
+
 		watch(
 			() => this.opts.triggerId.current,
 			(triggerId) => {
@@ -394,6 +403,7 @@ export class TooltipRootState {
 	};
 
 	onTriggerEnter = (triggerId: string) => {
+		if (this.opts.open.current && this.isActiveTrigger(triggerId)) return;
 		// hovering another trigger moves the tooltip away from the focused one
 		if (!this.isActiveTrigger(triggerId)) this.openedViaFocus = false;
 		this.setActiveTrigger(triggerId);

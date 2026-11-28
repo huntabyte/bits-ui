@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { mount, unmount, type Component } from "svelte";
+import { mount, unmount, tick, type Component } from "svelte";
 import { getTestKbd } from "../utils.js";
 import TooltipTest, { type TooltipTestProps } from "./tooltip-test.svelte";
 import type { TooltipForceMountTestProps } from "./tooltip-force-mount-test.svelte";
@@ -142,6 +142,22 @@ it("should open on focus and close on blur", async () => {
 	(t.trigger.element() as HTMLElement).blur();
 	await expectNotExists(page.getByTestId("content"));
 });
+
+it.each(["root", "provider"] as const)(
+	"should close when the %s becomes disabled while open",
+	async (source) => {
+		const t = await render(TooltipTest);
+		const trigger = page.getByTestId("trigger");
+		(trigger.element() as HTMLElement).focus();
+		await expectExists(page.getByTestId("content"));
+
+		await t.rerender(
+			source === "root" ? { disabled: true } : { providerProps: { disabled: true } }
+		);
+		await expectNotExists(page.getByTestId("content"));
+		await expect.element(page.getByTestId("binding")).toHaveTextContent("false");
+	}
+);
 
 it.each([false, true])(
 	"should stay open on pointer leave while the trigger has keyboard focus (disableHoverableContent: %s)",
@@ -396,6 +412,9 @@ it("provider: should not re-enable delay while switching between tooltips", asyn
 
 	pointerEnter(trigger0El);
 	await expectExists(page.getByTestId("content-0"));
+	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
+	pointerEnter(trigger0El);
+	await tick();
 	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
 
 	pointerEnter(trigger1El);
