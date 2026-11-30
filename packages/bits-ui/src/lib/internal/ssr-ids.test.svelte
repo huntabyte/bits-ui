@@ -6,6 +6,7 @@
 		DateRangePicker,
 		NavigationMenu,
 		ScrollArea,
+		unstable_Drawer as Drawer,
 	} from "../index.js";
 </script>
 
@@ -36,3 +37,13 @@
 <Calendar.Root type="single" />
 
 <DateRangePicker.Root />
+
+<Drawer.Root open>
+	<Drawer.Trigger>Open drawer</Drawer.Trigger>
+	<Drawer.Viewport>
+		<Drawer.Popup>
+			<Drawer.Title>Drawer SSR title</Drawer.Title>
+			<Drawer.Description>Drawer SSR description</Drawer.Description>
+		</Drawer.Popup>
+	</Drawer.Viewport>
+</Drawer.Root>
