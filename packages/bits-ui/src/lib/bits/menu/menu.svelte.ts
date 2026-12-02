@@ -1367,6 +1367,13 @@ export class MenuItemState {
 		if (e.defaultPrevented) return;
 		// pressed here: the native click selects
 		if (press?.item === this) return;
+		/**
+		 * A release without a press inside the content ends a gesture that began
+		 * elsewhere. Only the primary button drags from a trigger onto an item; a
+		 * right click (or ctrl+click on macOS) that opened a context menu must not
+		 * select the item it is released over.
+		 */
+		if (!press && (e.button !== 0 || e.ctrlKey)) return;
 		// released on another item without the pointer moving: the content moved under it
 		const target =
 			press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4
