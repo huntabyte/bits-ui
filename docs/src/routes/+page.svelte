@@ -97,14 +97,13 @@
 	>
 		<div class="mx-7 text-center lg:mx-auto lg:w-7/12">
 			<a
-				href="https://github.com/huntabyte/bits-ui/releases"
-				target="_blank"
+				href="/docs/agents/overview"
 				class="inline-flex gap-2 rounded-card-lg border border-border-input bg-white py-1.5 pr-4 pl-3 shadow-mini dark:border-[#F4F4F5]/20 dark:bg-[#242429]"
 			>
 				<Sparkle class="mt-[2px] size-3 lg:size-4" aria-label="Stars" />
 				<span
 					class="inline-block border-l border-l-border-input pl-3 text-[11px] font-medium text-foreground lg:text-[13px]"
-					>Bits UI v2 Now Available</span
+					>Experimental WebMCP & Agent Support</span
 				>
 			</a>
 			<h1

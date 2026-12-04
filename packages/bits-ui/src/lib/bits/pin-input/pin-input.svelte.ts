@@ -19,6 +19,7 @@ import type {
 	WithRefOpts,
 } from "#lib/internal/types.js";
 import { createBitsAttrs, boolToTrueOrUndef } from "#lib/internal/attrs.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 import { on } from "svelte/events";
 
 export const REGEXP_ONLY_DIGITS = "^\\d+$";
@@ -215,6 +216,37 @@ export class PinInputRootState {
 				// untracked so the callback's reads (and a new `onComplete` reference) don't re-run this effect
 				untrack(() => this.opts.onComplete.current(value));
 			}
+		});
+
+		registerBitAgent(this, {
+			component: "pin-input",
+			secret: true,
+			getElements: () => [this.opts.inputRef.current, this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				value: this.opts.value.current,
+				maxLength: this.opts.maxLength.current,
+			}),
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const next = String(val ?? "").slice(0, this.opts.maxLength.current);
+					if (next.length > 0 && this.#regexPattern && !this.#regexPattern.test(next)) {
+						throw new Error("Value does not match the pin input pattern.");
+					}
+					this.opts.value.current = next;
+					const input = this.opts.inputRef.current;
+					if (input && input.value !== next) {
+						input.value = next;
+					}
+				},
+				clear: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.value.current = "";
+					const input = this.opts.inputRef.current;
+					if (input) input.value = "";
+				},
+			},
 		});
 	}
 

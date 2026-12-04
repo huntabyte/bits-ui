@@ -9,6 +9,7 @@ import {
 	boolToEmptyStrOrUndef,
 } from "#lib/internal/attrs.js";
 import { kbd } from "#lib/internal/kbd.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 import type {
 	BitsKeyboardEvent,
 	BitsPointerEvent,
@@ -48,6 +49,26 @@ export class SwitchRootState {
 
 		this.onkeydown = this.onkeydown.bind(this);
 		this.onclick = this.onclick.bind(this);
+
+		registerBitAgent(this, {
+			component: "switch",
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				checked: this.opts.checked.current,
+				...(this.opts.required.current ? { required: true } : {}),
+			}),
+			actions: {
+				setChecked: (checked: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.opts.checked.current = Boolean(checked);
+				},
+				toggle: () => {
+					if (this.opts.disabled.current) return;
+					this.#toggle();
+				},
+			},
+		});
 	}
 
 	#toggle() {

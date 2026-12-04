@@ -22,6 +22,7 @@ import type {
 } from "#lib/internal/types.js";
 import { kbd } from "#lib/internal/kbd.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 type DialogVariant = "alert-dialog" | "dialog";
 
@@ -103,6 +104,36 @@ export class DialogRootState {
 			if (this.opts.open.current) {
 				this.parent?.decrementNested();
 			}
+		});
+
+		registerBitAgent(this, {
+			component: this.opts.variant.current,
+			getElements: () => [
+				...(this.opts.open.current && this.contentNode ? [this.contentNode] : []),
+				this.triggerNode,
+			],
+			getState: () => ({ open: this.opts.open.current }),
+			getText: () => {
+				if (!this.opts.open.current || !this.contentNode) return [];
+				const doc = this.contentNode.ownerDocument;
+				return [
+					this.titleId ? doc.getElementById(this.titleId) : null,
+					this.descriptionNode,
+				];
+			},
+			pressTarget: {
+				getContainer: () => this.contentNode,
+				exposeButtons: true,
+				open: () => this.handleOpen(),
+			},
+			actions: {
+				setOpen: (open: unknown) => {
+					if (open) this.handleOpen();
+					else this.handleClose();
+				},
+				open: () => this.handleOpen(),
+				close: () => this.handleClose(),
+			},
 		});
 	}
 

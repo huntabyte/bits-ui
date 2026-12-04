@@ -9,6 +9,7 @@ import type {
 	HTMLSelectAttributes,
 	HTMLTableAttributes,
 	HTMLTdAttributes,
+	HTMLTextareaAttributes,
 	HTMLThAttributes,
 	SVGAttributes,
 } from "svelte/elements";
@@ -51,3 +52,4 @@ export type BitsPrimitiveTrAttributes = BitsPrimitive<BitsTableRowAttributes>;
 export type BitsPrimitiveTheadAttributes = BitsPrimitive<BitsTableSectionAttributes>;
 export type BitsPrimitiveHeaderAttributes = BitsPrimitive<BitsElementAttributes>;
 export type BitsPrimitiveSelectAttributes = BitsPrimitive<BitsSelectAttributes>;
+export type BitsPrimitiveTextareaAttributes = BitsPrimitive<HTMLTextareaAttributes>;

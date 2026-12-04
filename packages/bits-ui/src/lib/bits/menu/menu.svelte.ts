@@ -57,6 +57,7 @@ import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
 import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import { arraysAreEqual } from "#lib/internal/arrays.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 import { CONTEXT_MENU_TRIGGER_ATTR } from "./context-menu-attributes.js";
 
@@ -879,6 +880,30 @@ export class MenuMenuState {
 					this.opts.open.current = false;
 				}
 			);
+		} else {
+			const menuItemSelector =
+				'[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+			registerBitAgent(this, {
+				component: this.root.opts.variant.current,
+				getElements: () => [
+					this.triggerNode,
+					...(this.opts.open.current ? [this.contentNode] : []),
+				],
+				getState: () => ({ open: this.opts.open.current }),
+				pressTarget: {
+					getContainer: () => this.contentNode,
+					selector: menuItemSelector,
+					exposeButtons: true,
+					open: () => this.onOpen(),
+				},
+				actions: {
+					setOpen: (open: unknown) => {
+						this.opts.open.current = Boolean(open);
+					},
+					open: () => this.onOpen(),
+					close: () => this.onClose(),
+				},
+			});
 		}
 	}
 
