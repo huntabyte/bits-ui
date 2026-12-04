@@ -11,6 +11,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vercel
 .velite
+.wrangler
 
 ## contentlayer build output
 .contentlayer

@@ -9,13 +9,14 @@
 		"dev:content": "velite dev --watch",
 		"dev:svelte": "svelte-kit sync && vite dev --port 5177",
 		"dev:demos": "pnpm build:demos",
-		"build": "pnpm build:content && pnpm build:search && pnpm build:demos && vite build && pnpm build:llms && vite build",
+		"build": "pnpm build:content && pnpm build:search && pnpm build:demos && pnpm build:agent-examples && vite build && pnpm build:llms && vite build",
 		"build:llms": "pnpx tsx ./other/build-llms-txt.ts",
 		"build:content": "velite",
 		"preview": "vite preview",
 		"build:search": "node ./other/build-search-data.js",
 		"build:demos": "pnpx tsx ./other/build-demo-files.ts",
-		"check": "pnpm build:content && pnpm build:demos && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+		"build:agent-examples": "pnpx tsx ./other/build-agent-examples.ts",
+		"check": "pnpm build:content && pnpm build:demos && pnpm build:agent-examples && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
 	},
 	"devDependencies": {
 		"@internationalized/date": "3.12.4",

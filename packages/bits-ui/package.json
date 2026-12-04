@@ -20,6 +20,11 @@
 			"types": "./dist/index.d.ts",
 			"svelte": "./dist/index.js",
 			"default": "./dist/index.js"
+		},
+		"./experimental/agent": {
+			"types": "./dist/agent/index.d.ts",
+			"svelte": "./dist/agent/index.js",
+			"default": "./dist/agent/index.js"
 		}
 	},
 	"files": [

@@ -12,6 +12,7 @@ import { getElemDirection } from "#lib/internal/locale.js";
 import { kbd } from "#lib/internal/kbd.js";
 import { getDirectionalKeys } from "#lib/internal/get-directional-keys.js";
 import { type Orientation, useId } from "#lib/shared/index.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const paginationAttrs = createBitsAttrs({
 	component: "pagination",
@@ -62,6 +63,28 @@ export class PaginationRootState {
 	constructor(opts: PaginationRootStateOpts) {
 		this.opts = opts;
 		this.attachment = attachRef(this.opts.ref);
+
+		registerBitAgent(this, {
+			component: "pagination",
+			getElements: () => [this.opts.ref.current],
+			getState: () => ({
+				page: this.opts.page.current,
+				pageCount: this.totalPages,
+			}),
+			actions: {
+				setPage: (page: unknown) => {
+					const num = Number(page);
+					if (!Number.isInteger(num) || num < 1 || num > this.totalPages) {
+						throw new Error(
+							`Page must be an integer between 1 and ${this.totalPages}.`
+						);
+					}
+					this.setPage(num);
+				},
+				next: () => this.nextPage(),
+				previous: () => this.prevPage(),
+			},
+		});
 	}
 
 	setPage(page: number) {
