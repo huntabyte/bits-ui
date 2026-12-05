@@ -176,6 +176,24 @@ export interface AgentActionEvent {
 
 export type AgentToolName = "snapshot" | "query" | "act";
 
+export type AgentToolCallSource = "agent" | "webmcp";
+
+/**
+ * Lifecycle event emitted by `onToolCall` whenever `snapshot`, `query`, or `act` is invoked.
+ */
+export interface AgentToolCallEvent {
+	phase: "start" | "end" | "error";
+	tool: AgentToolName;
+	/** `"agent"` for direct calls on the bridge, or `"webmcp"` for calls through `registerTools()`. */
+	source: AgentToolCallSource;
+	/** Input passed to the tool, if any. */
+	input?: unknown;
+	/** Aborts an in-flight `act` or `query` call (for example from a user "Stop" button). */
+	abort: () => void;
+	/** Error message when `phase === "error"`. */
+	error?: string;
+}
+
 /**
  * Options for `createAgent()`.
  */
@@ -198,6 +216,8 @@ export interface CreateAgentOptions {
 	transformSnapshot?: (components: AgentComponent[]) => AgentComponent[];
 	/** Optional lifecycle hook invoked before/after each step executes or errors. */
 	onAction?: (event: AgentActionEvent) => void;
+	/** Optional lifecycle hook invoked when `snapshot`, `query`, or `act` starts, ends, or errors. */
+	onToolCall?: (event: AgentToolCallEvent) => void;
 }
 
 /**
@@ -218,6 +238,8 @@ export interface RegisterToolsOptions {
 	modelContext?: WebMCPModelContext;
 	/** Optional document target (defaults to `globalThis.document`). */
 	document?: Document;
+	/** Optional lifecycle hook invoked when a registered WebMCP tool starts, ends, or errors. */
+	onToolCall?: (event: AgentToolCallEvent) => void;
 }
 
 /**
@@ -305,6 +327,8 @@ export interface ComposeAgentsOptions {
 	allow?: AgentAllowFn;
 	/** Timeout in ms for async `allow` callbacks on external child agents. Default: `300_000`. */
 	timeout?: number;
+	/** Optional lifecycle hook invoked when `snapshot`, `query`, or `act` starts, ends, or errors. */
+	onToolCall?: (event: AgentToolCallEvent) => void;
 }
 
 /**

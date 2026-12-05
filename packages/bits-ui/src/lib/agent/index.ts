@@ -19,6 +19,8 @@ export type {
 	AgentQueryResult,
 	AgentStep,
 	AgentStepResult,
+	AgentToolCallEvent,
+	AgentToolCallSource,
 	AgentToolDefinition,
 	AgentToolName,
 	BitAgentDescriptor,

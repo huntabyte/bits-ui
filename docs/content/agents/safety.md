@@ -4,7 +4,7 @@ description: Gate destructive actions, redact secrets, hide sensitive subtrees, 
 ---
 
 <script>
-	import { AgentSafetyDemo, Callout } from "#lib/components/index.js";
+	import { AgentControlDemo, AgentSafetyDemo, Callout } from "#lib/components/index.js";
 </script>
 
 Browser agents run inside the user's authenticated session and often read untrusted text on the page. Without explicit boundaries, a prompt injection could tell an agent to read an API key, click a billing upgrade, or delete a project.
@@ -172,3 +172,49 @@ Native landmarks (`<section aria-label="...">`, `<fieldset>` with `<legend>`, `<
 ## Modal isolation
 
 While a modal `Dialog` or `AlertDialog` is open, `bits-ui/experimental/agent` automatically marks every control outside the modal as `disabled: true` with `actions: []`. Any `act()` step targeting a background control fails until the dialog closes, matching keyboard focus trapping.
+
+## Showing when an agent is in control
+
+Use `onToolCall` alongside `onAction` to render a visual border, status pill, and **Stop** button whenever a local agent or browser WebMCP agent drives the page. Mark the overlay `data-agent-hidden` so the agent cannot see or click its own stop control.
+
+<AgentControlDemo />
+
+`onToolCall` fires on `"start"`, `"end"`, and `"error"` for `snapshot`, `query`, and `act`, reports whether the call came from `"agent"` or `"webmcp"`, and provides an `abort()` callback to cancel in-flight work:
+
+```ts
+let activeCalls = $state(0);
+let status = $state("");
+let stopCurrent: (() => void) | null = null;
+
+const agent = createAgent({
+	onToolCall({ phase, tool, abort }) {
+		if (phase === "start") {
+			activeCalls++;
+			stopCurrent = abort;
+			status = tool === "act" ? "Running actions" : `Running ${tool}`;
+		} else {
+			activeCalls = Math.max(0, activeCalls - 1);
+			if (activeCalls === 0) stopCurrent = null;
+		}
+	},
+	onAction({ phase, action }) {
+		if (phase === "before") {
+			status = `${action.action} ${action.label ?? action.component}`;
+		}
+	},
+});
+
+// Or listen only to external browser WebMCP tool calls:
+registerTools(agent, {
+	allow: (step, { signal }) => !step.confirm,
+	onToolCall(event) {
+		// event.source === "webmcp"
+	},
+});
+```
+
+<Callout type="note" title="Handling pauses between tool calls">
+
+For an in-app agent loop, tie the frame's visibility to your agent's turn state (such as streaming) and use `onToolCall` and `onAction` to update the status label. For external browser WebMCP agents, tool calls are stateless with no session-end event, so keep the frame visible for a short grace window (for example 1-5 seconds) after `phase === "end"` and reset the timer when the next call arrives.
+
+</Callout>

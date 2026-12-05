@@ -41,6 +41,8 @@ import type {
 	AgentQueryResult,
 	AgentStep,
 	AgentStepResult,
+	AgentToolCallEvent,
+	AgentToolCallSource,
 	AgentToolDefinition,
 	BitsAgent,
 	ComposableAgent,
@@ -779,16 +781,67 @@ export const agentTools: readonly AgentToolDefinition[] = [
 ] as const;
 
 interface InternalAgentRunner {
+	snapshotWithSource: (
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	) => AgentComponent[];
 	actWithExtraAllow: (
 		input: { steps: AgentStep[] },
 		extraAllow?: AgentAllowFn,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		source?: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
 	) => Promise<AgentActResult>;
 	queryWithExtraAllow: (
 		input: AgentQueryInput,
 		extraAllow?: AgentAllowFn,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		source?: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
 	) => Promise<AgentQueryResult>;
+}
+
+function createLinkedAbortController(parentSignal?: AbortSignal): {
+	controller: AbortController;
+	signal: AbortSignal;
+	cleanup: () => void;
+} {
+	const controller = new AbortController();
+	if (parentSignal) {
+		if (parentSignal.aborted) {
+			controller.abort(parentSignal.reason);
+			return { controller, signal: controller.signal, cleanup: () => {} };
+		}
+		const onAbort = () => controller.abort(parentSignal.reason);
+		parentSignal.addEventListener("abort", onAbort, { once: true });
+		return {
+			controller,
+			signal: controller.signal,
+			cleanup: () => parentSignal.removeEventListener("abort", onAbort),
+		};
+	}
+	return { controller, signal: controller.signal, cleanup: () => {} };
+}
+
+function emitToolCallListeners(
+	primary: ((event: AgentToolCallEvent) => void) | undefined,
+	extra: ((event: AgentToolCallEvent) => void) | undefined,
+	event: AgentToolCallEvent
+): void {
+	if (primary) {
+		try {
+			primary(event);
+		} catch {
+			// User telemetry/UI hooks must never break agent execution.
+		}
+	}
+	if (extra && extra !== primary) {
+		try {
+			extra(event);
+		} catch {
+			// User telemetry/UI hooks must never break agent execution.
+		}
+	}
 }
 
 const AGENT_RUNNER = Symbol("bits-ui.agent.runner");
@@ -846,6 +899,7 @@ export function createAgent(options: CreateAgentOptions = {}): BitsAgent {
 	const attrs = resolveAgentAttributes(options.attributes);
 	const transformSnapshot = options.transformSnapshot;
 	const onAction = options.onAction;
+	const onToolCall = options.onToolCall;
 	const baseAllow = options.allow;
 
 	function emitAction(event: AgentActionEvent): void {
@@ -2194,21 +2248,134 @@ export function createAgent(options: CreateAgentOptions = {}): BitsAgent {
 		};
 	}
 
+	function runSnapshotTool(
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): AgentComponent[] {
+		const abort = () => {};
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "snapshot",
+			source,
+			abort,
+		});
+		try {
+			const entries = scanCurrent(resolveRoot(options.root));
+			const list = buildSnapshotList(entries, snapshotLimit, attrs);
+			const result = transformSnapshot ? transformSnapshot(list) : list;
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "snapshot",
+				source,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "snapshot",
+				source,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		}
+	}
+
+	async function runQueryTool(
+		input: AgentQueryInput,
+		extraAllow: AgentAllowFn | undefined,
+		callerSignal: AbortSignal | undefined,
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): Promise<AgentQueryResult> {
+		const linked = createLinkedAbortController(callerSignal);
+		const abort = () => linked.controller.abort();
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "query",
+			source,
+			input,
+			abort,
+		});
+		try {
+			const result = await inTurn(() => runQuery(input, extraAllow, linked.signal));
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "query",
+				source,
+				input,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "query",
+				source,
+				input,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		} finally {
+			linked.cleanup();
+		}
+	}
+
+	async function runActTool(
+		input: { steps: AgentStep[] },
+		extraAllow: AgentAllowFn | undefined,
+		callerSignal: AbortSignal | undefined,
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): Promise<AgentActResult> {
+		const linked = createLinkedAbortController(callerSignal);
+		const abort = () => linked.controller.abort();
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "act",
+			source,
+			input,
+			abort,
+		});
+		try {
+			const result = await inTurn(() => runAct(input, extraAllow, linked.signal));
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "act",
+				source,
+				input,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "act",
+				source,
+				input,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		} finally {
+			linked.cleanup();
+		}
+	}
+
 	const runner: InternalAgentRunner = {
-		actWithExtraAllow: (input, extraAllow, signal) =>
-			inTurn(() => runAct(input, extraAllow, signal)),
-		queryWithExtraAllow: (input, extraAllow, signal) =>
-			inTurn(() => runQuery(input, extraAllow, signal)),
+		snapshotWithSource: (source, extraOnToolCall) => runSnapshotTool(source, extraOnToolCall),
+		actWithExtraAllow: (input, extraAllow, signal, source = "agent", extraOnToolCall) =>
+			runActTool(input, extraAllow, signal, source, extraOnToolCall),
+		queryWithExtraAllow: (input, extraAllow, signal, source = "agent", extraOnToolCall) =>
+			runQueryTool(input, extraAllow, signal, source, extraOnToolCall),
 	};
 
 	const agent: BitsAgent = {
-		snapshot: () => {
-			const entries = scanCurrent(resolveRoot(options.root));
-			const list = buildSnapshotList(entries, snapshotLimit, attrs);
-			return transformSnapshot ? transformSnapshot(list) : list;
-		},
-		query: (input = {}) => inTurn(() => runQuery(input)),
-		act: (input, actOptions) => inTurn(() => runAct(input, undefined, actOptions?.signal)),
+		snapshot: () => runSnapshotTool("agent"),
+		query: (input = {}) => runQueryTool(input, undefined, undefined, "agent"),
+		act: (input, actOptions) => runActTool(input, undefined, actOptions?.signal, "agent"),
 		tools: agentTools,
 	};
 
@@ -2312,6 +2479,7 @@ export function composeAgents(
 	const childMap = new Map<string, ComposableAgent>(childEntries);
 	const baseAllow = options.allow;
 	const timeoutMs = options.timeout ?? DEFAULT_ALLOW_TIMEOUT_MS;
+	const onToolCall = options.onToolCall;
 
 	let turnQueue: Promise<unknown> = Promise.resolve();
 	function inTurn<T>(fn: () => Promise<T>): Promise<T> {
@@ -2895,17 +3063,134 @@ export function composeAgents(
 		};
 	}
 
+	function runComposedSnapshotTool(
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): AgentComponent[] {
+		const abort = () => {};
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "snapshot",
+			source,
+			abort,
+		});
+		try {
+			const result = snapshotAll();
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "snapshot",
+				source,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "snapshot",
+				source,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		}
+	}
+
+	async function runComposedQueryTool(
+		input: AgentQueryInput,
+		extraAllow: AgentAllowFn | undefined,
+		callerSignal: AbortSignal | undefined,
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): Promise<AgentQueryResult> {
+		const linked = createLinkedAbortController(callerSignal);
+		const abort = () => linked.controller.abort();
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "query",
+			source,
+			input,
+			abort,
+		});
+		try {
+			const result = await inTurn(() => runQuery(input, extraAllow, linked.signal));
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "query",
+				source,
+				input,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "query",
+				source,
+				input,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		} finally {
+			linked.cleanup();
+		}
+	}
+
+	async function runComposedActTool(
+		input: { steps: AgentStep[] },
+		extraAllow: AgentAllowFn | undefined,
+		callerSignal: AbortSignal | undefined,
+		source: AgentToolCallSource,
+		extraOnToolCall?: (event: AgentToolCallEvent) => void
+	): Promise<AgentActResult> {
+		const linked = createLinkedAbortController(callerSignal);
+		const abort = () => linked.controller.abort();
+		emitToolCallListeners(onToolCall, extraOnToolCall, {
+			phase: "start",
+			tool: "act",
+			source,
+			input,
+			abort,
+		});
+		try {
+			const result = await inTurn(() => runAct(input, extraAllow, linked.signal));
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "end",
+				tool: "act",
+				source,
+				input,
+				abort,
+			});
+			return result;
+		} catch (err) {
+			emitToolCallListeners(onToolCall, extraOnToolCall, {
+				phase: "error",
+				tool: "act",
+				source,
+				input,
+				abort,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			throw err;
+		} finally {
+			linked.cleanup();
+		}
+	}
+
 	const runner: InternalAgentRunner = {
-		actWithExtraAllow: (input, extraAllow, signal) =>
-			inTurn(() => runAct(input, extraAllow, signal)),
-		queryWithExtraAllow: (input, extraAllow, signal) =>
-			inTurn(() => runQuery(input, extraAllow, signal)),
+		snapshotWithSource: (source, extraOnToolCall) =>
+			runComposedSnapshotTool(source, extraOnToolCall),
+		actWithExtraAllow: (input, extraAllow, signal, source = "agent", extraOnToolCall) =>
+			runComposedActTool(input, extraAllow, signal, source, extraOnToolCall),
+		queryWithExtraAllow: (input, extraAllow, signal, source = "agent", extraOnToolCall) =>
+			runComposedQueryTool(input, extraAllow, signal, source, extraOnToolCall),
 	};
 
 	const composed: BitsAgent = {
-		snapshot: () => snapshotAll(),
-		query: (input = {}) => inTurn(() => runQuery(input)),
-		act: (input, actOptions) => inTurn(() => runAct(input, undefined, actOptions?.signal)),
+		snapshot: () => runComposedSnapshotTool("agent"),
+		query: (input = {}) => runComposedQueryTool(input, undefined, undefined, "agent"),
+		act: (input, actOptions) =>
+			runComposedActTool(input, undefined, actOptions?.signal, "agent"),
 		tools: agentTools,
 	};
 
@@ -2968,19 +3253,23 @@ export function registerTools(agent: BitsAgent, options: RegisterToolsOptions = 
 					annotations: { ...tool.annotations },
 					execute: (input: unknown, context?: { signal?: AbortSignal }) => {
 						if (tool.name === "snapshot") {
-							return agent.snapshot();
+							return runner.snapshotWithSource("webmcp", options.onToolCall);
 						}
 						if (tool.name === "query") {
 							return runner.queryWithExtraAllow(
 								(input ?? {}) as AgentQueryInput,
 								options.allow,
-								context?.signal
+								context?.signal,
+								"webmcp",
+								options.onToolCall
 							);
 						}
 						return runner.actWithExtraAllow(
 							input as { steps: AgentStep[] },
 							options.allow,
-							context?.signal
+							context?.signal,
+							"webmcp",
+							options.onToolCall
 						);
 					},
 				},

@@ -33,6 +33,7 @@
 		type AgentComponent,
 		type AgentQueryResult,
 		type AgentStep,
+		type AgentToolCallEvent,
 		type BitsAgent,
 		type WebMCPModelContext,
 		type WebMCPToolRegistration,
@@ -355,6 +356,86 @@
 	let runToken = 0;
 	let clearActiveRing: (() => void) | null = null;
 
+	// --- Agent Control Frame State (driven by onToolCall + onAction) ---
+	let activeToolCalls = $state(0);
+	let controlActive = $state(false);
+	let controlStatus = $state("Controlling this page");
+	let controlFadeTimer: ReturnType<typeof setTimeout> | null = null;
+	let activeToolAbort: (() => void) | null = null;
+
+	function describeAction(action: AgentAction): string {
+		const target = action.label ?? action.component;
+		switch (action.action) {
+			case "setValue":
+				return `Setting ${target}`;
+			case "setChecked":
+				return `${action.args[0] ? "Enabling" : "Disabling"} ${target}`;
+			case "setOpen":
+				return `${action.args[0] ? "Opening" : "Closing"} ${target}`;
+			case "open":
+				return `Opening ${target}`;
+			case "close":
+				return `Closing ${target}`;
+			case "press":
+				return action.args[0] ? `Pressing ${String(action.args[0])}` : `Pressing ${target}`;
+			case "expect":
+				return `Checking ${target}`;
+			default:
+				return `${action.action} · ${target}`;
+		}
+	}
+
+	function scheduleControlFade(graceMs = 950) {
+		if (controlFadeTimer) clearTimeout(controlFadeTimer);
+		controlFadeTimer = setTimeout(() => {
+			controlFadeTimer = null;
+			if (activeToolCalls === 0 && !runningAct) {
+				controlActive = false;
+			}
+		}, graceMs);
+	}
+
+	function handleToolCall(event: AgentToolCallEvent) {
+		if (event.phase === "start") {
+			if (controlFadeTimer) {
+				clearTimeout(controlFadeTimer);
+				controlFadeTimer = null;
+			}
+			activeToolCalls++;
+			controlActive = true;
+			activeToolAbort = event.abort;
+			controlStatus =
+				event.tool === "snapshot"
+					? "Reading page"
+					: event.tool === "query"
+						? "Searching components"
+						: "Running actions";
+		} else {
+			activeToolCalls = Math.max(0, activeToolCalls - 1);
+			if (activeToolCalls === 0) activeToolAbort = null;
+			if (activeToolCalls === 0 && !runningAct) {
+				scheduleControlFade();
+			}
+		}
+	}
+
+	function stopAgentControl() {
+		runToken++;
+		activeToolAbort?.();
+		activeToolAbort = null;
+		clearActiveRing?.();
+		clearActiveRing = null;
+		runningAct = false;
+		if (pendingConfirm) pendingConfirm.resolve(false);
+		if (controlFadeTimer) {
+			clearTimeout(controlFadeTimer);
+			controlFadeTimer = null;
+		}
+		activeToolCalls = 0;
+		controlActive = false;
+		pushTimeline("User took back control");
+	}
+
 	const devtoolsSnippet = 'await document.modelContext.executeTool("snapshot", {})';
 
 	function copyText(text: string, onFlag: (v: boolean) => void) {
@@ -450,6 +531,7 @@
 					if (step.confirm) return requestHumanApproval(step, signal);
 					return true;
 				},
+				onToolCall: handleToolCall,
 			});
 		}
 	}
@@ -579,6 +661,12 @@
 		consoleTab = "run";
 		const token = ++runToken;
 		runningAct = true;
+		if (controlFadeTimer) {
+			clearTimeout(controlFadeTimer);
+			controlFadeTimer = null;
+		}
+		controlActive = true;
+		controlStatus = label ? `Running ${label}` : "Running actions";
 		runSummary = null;
 		stepCursor = 0;
 		stepStates = steps.map(() => ({ status: "idle", result: null }));
@@ -615,6 +703,7 @@
 				clearActiveRing?.();
 				clearActiveRing = null;
 				runningAct = false;
+				if (activeToolCalls === 0) scheduleControlFade();
 			}
 		}
 	}
@@ -653,6 +742,7 @@
 				clearActiveRing?.();
 				clearActiveRing = null;
 				runningAct = false;
+				if (activeToolCalls === 0) scheduleControlFade();
 			}
 		}
 	}
@@ -743,6 +833,16 @@
 
 		agent = createAgent({
 			includeNative: true,
+			onAction(event) {
+				if (event.phase === "before") {
+					if (controlFadeTimer) {
+						clearTimeout(controlFadeTimer);
+						controlFadeTimer = null;
+					}
+					controlActive = true;
+					controlStatus = describeAction(event.action);
+				}
+			},
 		});
 		(window as unknown as { __bitsAgent?: BitsAgent }).__bitsAgent = agent;
 		refreshSnapshot();
@@ -764,6 +864,8 @@
 
 		return () => {
 			runToken++;
+			activeToolAbort?.();
+			if (controlFadeTimer) clearTimeout(controlFadeTimer);
 			clearActiveRing?.();
 			observer.disconnect();
 			if (workspaceEl) {
@@ -2244,3 +2346,81 @@
 		</aside>
 	</div>
 </div>
+
+<!-- Bits UI-themed Agent Control Frame (hidden from agent discovery) -->
+<div
+	data-agent-hidden
+	aria-live="polite"
+	class="pointer-events-none fixed inset-0 z-50 transition-opacity duration-200 {controlActive
+		? 'opacity-100'
+		: 'opacity-0'}"
+>
+	<div class="bits-agent-viewport-frame absolute inset-0"></div>
+
+	{#if controlActive}
+		<div class="fixed bottom-4 left-1/2 -translate-x-1/2">
+			<div
+				class="pointer-events-auto flex items-center gap-2.5 rounded-full border border-tertiary/45 bg-background/95 py-1.5 pr-1.5 pl-3.5 text-xs shadow-lg backdrop-blur-md"
+			>
+				<span class="relative flex size-2 shrink-0">
+					<span
+						class="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-75"
+					></span>
+					<span class="relative inline-flex size-2 rounded-full bg-tertiary"></span>
+				</span>
+				<span class="font-medium text-foreground">Agent is controlling this page</span>
+				<span class="text-foreground-alt/40">·</span>
+				<span class="max-w-[240px] truncate font-mono text-[11px] text-foreground-alt">
+					{controlStatus}
+				</span>
+				<button
+					type="button"
+					onclick={stopAgentControl}
+					class="ml-1 inline-flex h-6 items-center rounded-full bg-tertiary px-2.5 text-[11px] font-medium text-neutral-950 transition-opacity hover:opacity-90"
+				>
+					Stop
+				</button>
+			</div>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.bits-agent-viewport-frame {
+		box-shadow:
+			inset 0 0 0 1.5px color-mix(in srgb, var(--tertiary) 85%, transparent),
+			inset 0 0 26px 0px color-mix(in srgb, var(--tertiary) 22%, transparent);
+		background:
+			radial-gradient(
+				65% 18% at 50% 0%,
+				color-mix(in srgb, var(--tertiary) 12%, transparent),
+				transparent
+			),
+			radial-gradient(
+				65% 20% at 50% 100%,
+				color-mix(in srgb, var(--tertiary) 16%, transparent),
+				transparent
+			);
+		animation: bits-viewport-breathe 2.4s ease-in-out infinite;
+	}
+
+	@keyframes bits-viewport-breathe {
+		0%,
+		100% {
+			box-shadow:
+				inset 0 0 0 1.5px color-mix(in srgb, var(--tertiary) 75%, transparent),
+				inset 0 0 20px 0px color-mix(in srgb, var(--tertiary) 16%, transparent);
+		}
+		50% {
+			box-shadow:
+				inset 0 0 0 1.5px color-mix(in srgb, var(--tertiary) 95%, transparent),
+				inset 0 0 32px 2px color-mix(in srgb, var(--tertiary) 28%, transparent);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.bits-agent-viewport-frame {
+			animation: none;
+		}
+	}
+</style>
