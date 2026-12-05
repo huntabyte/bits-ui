@@ -1068,4 +1068,126 @@ describe("bits-ui/experimental/agent", () => {
 			cleanup();
 		}
 	});
+
+	it("emits onToolCall lifecycle events for direct calls, WebMCP registerTools, composeAgents, and supports abort()", async () => {
+		const container = document.createElement("div");
+		container.innerHTML = `
+			<label for="otc-name">Workspace</label>
+			<input id="otc-name" value="Apollo" />
+			<button type="button" data-agent-confirm="Confirm deploy">Deploy</button>
+		`;
+		document.body.appendChild(container);
+
+		const agentLog: string[] = [];
+		const webmcpLog: string[] = [];
+		let pendingAbort: (() => void) | null = null;
+
+		const agent = createAgent({
+			root: container,
+			onToolCall(ev) {
+				agentLog.push(`${ev.source}:${ev.tool}:${ev.phase}`);
+				if (ev.phase === "start" && ev.tool === "act") {
+					pendingAbort = ev.abort;
+				}
+			},
+		});
+
+		// 1. Direct calls emit source: "agent"
+		agent.snapshot();
+		await agent.query({ text: "Workspace" });
+		await agent.act({
+			steps: [{ ref: "Workspace", action: "setValue", args: ["Atlas"] }],
+		});
+		expect(agentLog).toEqual([
+			"agent:snapshot:start",
+			"agent:snapshot:end",
+			"agent:query:start",
+			"agent:query:end",
+			"agent:act:start",
+			"agent:act:end",
+		]);
+
+		// 2. WebMCP registerTools emits source: "webmcp" on both listeners without double-firing "agent"
+		agentLog.length = 0;
+		const registered = new Map<
+			string,
+			(input: unknown, ctx?: { signal?: AbortSignal }) => unknown
+		>();
+		const unregister = registerTools(agent, {
+			allow: (step, { signal }) => {
+				if (!step.confirm) return true;
+				return new Promise<boolean>((resolve) => {
+					signal.addEventListener("abort", () => resolve(false), { once: true });
+				});
+			},
+			onToolCall(ev) {
+				webmcpLog.push(`${ev.source}:${ev.tool}:${ev.phase}`);
+				if (ev.phase === "start" && ev.tool === "act") {
+					pendingAbort = ev.abort;
+				}
+			},
+			modelContext: {
+				registerTool(tool) {
+					registered.set(tool.name, tool.execute);
+				},
+			},
+		});
+
+		try {
+			registered.get("snapshot")!({});
+			await registered.get("query")!({ text: "Deploy" });
+			expect(agentLog).toEqual([
+				"webmcp:snapshot:start",
+				"webmcp:snapshot:end",
+				"webmcp:query:start",
+				"webmcp:query:end",
+			]);
+			expect(webmcpLog).toEqual([
+				"webmcp:snapshot:start",
+				"webmcp:snapshot:end",
+				"webmcp:query:start",
+				"webmcp:query:end",
+			]);
+
+			// 3. Calling abort() from onToolCall cancels an in-flight WebMCP act() awaiting allow()
+			agentLog.length = 0;
+			webmcpLog.length = 0;
+			pendingAbort = null;
+			const actPromise = registered.get("act")!({
+				steps: [{ ref: "Deploy", action: "press" }],
+			}) as Promise<{ ok: boolean; error?: string }>;
+
+			expect(pendingAbort).toBeTypeOf("function");
+			pendingAbort!();
+			const abortedRes = await actPromise;
+			expect(abortedRes.ok).toBe(false);
+			expect(agentLog).toEqual(["webmcp:act:start", "webmcp:act:end"]);
+			expect(webmcpLog).toEqual(["webmcp:act:start", "webmcp:act:end"]);
+		} finally {
+			unregister();
+		}
+
+		// 4. composeAgents emits onToolCall and isolates throwing listeners
+		const composedLog: string[] = [];
+		const composed = composeAgents(
+			{
+				bits: createAgent({ root: container }),
+			},
+			{
+				onToolCall(ev) {
+					composedLog.push(`${ev.source}:${ev.tool}:${ev.phase}`);
+					throw new Error("UI listener bug");
+				},
+			}
+		);
+		const snap = composed.snapshot();
+		expect(snap.length).toBeGreaterThan(0);
+		await composed.query({ text: "Workspace" });
+		expect(composedLog).toEqual([
+			"agent:snapshot:start",
+			"agent:snapshot:end",
+			"agent:query:start",
+			"agent:query:end",
+		]);
+	});
 });

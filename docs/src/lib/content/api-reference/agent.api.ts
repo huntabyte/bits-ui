@@ -59,6 +59,11 @@ export const createAgentOptionsProps: PropObj<CreateAgentOptions> = {
 		description:
 			'Lifecycle hook called on `"before"`, `"after"`, and `"error"` for each executed step (receives the resolved `action` and primary DOM `element`).',
 	}),
+	onToolCall: defineSimplePropSchema({
+		type: "(event: AgentToolCallEvent) => void",
+		description:
+			'Lifecycle hook called on `"start"`, `"end"`, and `"error"` whenever `snapshot`, `query`, or `act` is invoked (both direct calls and WebMCP calls). Includes `source` (`"agent"` or `"webmcp"`) and an `abort()` function to cancel in-flight calls.',
+	}),
 };
 
 export const agentQueryInputProps: PropObj<AgentQueryInput> = {
@@ -95,6 +100,11 @@ export const composeAgentsOptionsProps: PropObj<ComposeAgentsOptions> = {
 		description:
 			"Milliseconds before an async `allow()` prompt on an external child bridge aborts.",
 	}),
+	onToolCall: defineSimplePropSchema({
+		type: "(event: AgentToolCallEvent) => void",
+		description:
+			'Lifecycle hook called on `"start"`, `"end"`, and `"error"` whenever `snapshot`, `query`, or `act` runs on the composed bridge.',
+	}),
 };
 
 export const registerToolsOptionsProps: PropObj<RegisterToolsOptions> = {
@@ -130,6 +140,11 @@ export const registerToolsOptionsProps: PropObj<RegisterToolsOptions> = {
 		type: "Document",
 		default: "document",
 		description: "Target document used when resolving the default `modelContext`.",
+	}),
+	onToolCall: defineSimplePropSchema({
+		type: "(event: AgentToolCallEvent) => void",
+		description:
+			'Lifecycle hook called on `"start"`, `"end"`, and `"error"` whenever a registered WebMCP tool is invoked. Includes `abort()` to cancel in-flight `act` or `query` calls.',
 	}),
 };
 

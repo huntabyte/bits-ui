@@ -12,6 +12,7 @@ export { default as PropsTable } from "./api-ref/props/props-table.svelte";
 export { default as AgentSection } from "./agent-section.svelte";
 export { default as AgentOverviewDemo } from "./agent-overview-demo.svelte";
 export { default as AgentSafetyDemo } from "./agent-safety-demo.svelte";
+export { default as AgentControlDemo } from "./agent-control-demo.svelte";
 export { default as LightSwitch } from "./light-switch.svelte";
 export { default as Metadata } from "./metadata.svelte";
 export { default as ComponentPreview } from "./component-preview.svelte";
