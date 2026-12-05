@@ -681,6 +681,105 @@ describe("floating point precision", () => {
 		expect(ticks[4]).toHaveAttribute("data-value", "1.4");
 		expect(ticks[5]).toHaveAttribute("data-value", "1.5");
 	});
+
+	it("should step from `min` when `min` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [0.5],
+			min: 0.5,
+			max: 5.5,
+			step: 1,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(6);
+		expect(ticks[0]).toHaveAttribute("data-value", "0.5");
+		expect(ticks[5]).toHaveAttribute("data-value", "5.5");
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.5");
+
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1.5");
+
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", "5.5");
+	});
+
+	it("should not step past `max` when `max` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [1],
+			min: 0,
+			max: 1.5,
+			step: 1,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(2);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1");
+	});
+
+	it("should not step past `max` when `max / step` has a floating point error", async () => {
+		const t = await setup({
+			value: [0.07],
+			min: 0,
+			max: 0.07,
+			step: 0.01,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(8);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.07");
+	});
+
+	it("should step from `min` when `min` is written in exponent notation", async () => {
+		const t = await setup({
+			value: [1.5e-7],
+			min: 1.5e-7,
+			max: 1e-6,
+			step: 1e-7,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(9);
+		expect(ticks[0]).toHaveAttribute("data-value", "1.5e-7");
+		expect(ticks[8]).toHaveAttribute("data-value", "9.5e-7");
+	});
+
+	it("should round a `min` from floating point arithmetic to the decimal places of `step`", async () => {
+		const t = await setup({
+			value: [0.3],
+			min: 0.1 + 0.2,
+			max: 1,
+			step: 0.1,
+		});
+
+		expect(t.getAllByTestId("tick")[0]).toHaveAttribute("data-value", "0.3");
+	});
+
+	it("should reach `max` when `step` divides it but needs 17 significant digits", async () => {
+		const t = await setup({
+			value: [0],
+			min: 0,
+			max: Math.PI,
+			step: Math.PI / 2,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(3);
+		expect(ticks[2]).toHaveAttribute("data-value", String(Math.PI));
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", String(Math.PI));
+	});
 });
 
 const IS_ENOUGH_CLOSE = 0.0001;
