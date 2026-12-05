@@ -1,5 +1,11 @@
 # bits-ui
 
+## 2.24.0
+
+### Minor Changes
+
+- Add an `onToolCall` lifecycle hook (and `AgentToolCallEvent` type) to `createAgent()`, `composeAgents()`, and `registerTools()` in `bits-ui/experimental/agent`. It fires on `"start"`, `"end"`, and `"error"` for `snapshot`, `query`, and `act` calls with the invocation `source` (`"agent"` or `"webmcp"`) and an `abort()` callback, making it straightforward to render an active-control indicator and "Stop" button whenever an agent is driving the page. ([#2322](https://github.com/huntabyte/bits-ui/pull/2322))
+
 ## 2.23.0
 
 ### Minor Changes
