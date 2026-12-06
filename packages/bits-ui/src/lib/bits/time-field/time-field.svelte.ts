@@ -283,7 +283,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 
 		$effect(() => {
 			if (this.value.current === undefined) {
-				this.segmentValues = this.#initializeTimeSegmentValues();
+				this.resetSegmentValues();
 			}
 		});
 
@@ -298,6 +298,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 				}
 			}
 		);
+	}
+
+	resetSegmentValues() {
+		this.segmentValues = this.#initializeTimeSegmentValues();
 	}
 
 	#initializeTimeSegmentValues(): TimeSegmentObj {

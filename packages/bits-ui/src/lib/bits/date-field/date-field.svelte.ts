@@ -319,7 +319,7 @@ export class DateFieldRootState {
 					this.#segmentClearedValue = false;
 					return;
 				}
-				this.segmentValues = initializeSegmentValues(this.inferredGranularity);
+				this.resetSegmentValues();
 			}
 		});
 
@@ -338,6 +338,10 @@ export class DateFieldRootState {
 
 	setName(name: string) {
 		this.name = name;
+	}
+
+	resetSegmentValues() {
+		this.segmentValues = initializeSegmentValues(this.inferredGranularity);
 	}
 
 	/**

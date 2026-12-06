@@ -272,3 +272,18 @@ it("should fall back to the default placeholder when spread props are reassigned
 	await expect.element(page.getByTestId("start-hour")).toMatchTextContent("––");
 	await expect.element(page.getByTestId("end-minute")).toMatchTextContent("––");
 });
+
+it("should reset partially entered segments when the value is reset externally", async () => {
+	const { start, end } = await setup({ hourCycle: 24 });
+
+	await start.getHour().click();
+	await userEvent.keyboard("12");
+	await end.getHour().click();
+	await userEvent.keyboard("08");
+	await expect.element(start.getHour()).toHaveTextContent("12");
+	await expect.element(end.getHour()).toHaveTextContent("08");
+
+	await page.getByTestId("reset").click();
+	await expect.element(start.getHour()).toHaveTextContent("––");
+	await expect.element(end.getHour()).toHaveTextContent("––");
+});
