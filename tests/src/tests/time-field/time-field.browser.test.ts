@@ -852,6 +852,19 @@ it("should reset the segment values when the value is reset", async () => {
 	await expect.element(t.getMinute()).toMatchTextContent(TIME_PLACEHOLDER);
 });
 
+it("should clear the value but keep the other segments when a segment is cleared with backspace", async () => {
+	const t = await setup({ value: time, hourCycle: 24 });
+	await expect.element(t.value).toMatchTextContent("12:30:00");
+
+	await t.getMinute().click();
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await userEvent.keyboard(kbd.BACKSPACE);
+
+	await expect.element(t.getMinute()).toMatchTextContent(TIME_PLACEHOLDER);
+	await expect.element(t.value).toMatchTextContent("");
+	await expect.element(t.getHour()).toMatchTextContent("12");
+});
+
 it("should hide timezone when hideTimeZone is true", async () => {
 	await setup({
 		value: zonedDateTime,
