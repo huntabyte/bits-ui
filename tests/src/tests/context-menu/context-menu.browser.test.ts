@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { getTestKbd } from "../utils.js";
 import ContextMenuTest from "./context-menu-test.svelte";
@@ -701,4 +701,44 @@ it("should leave only the last menu open after rapid right clicks across trigger
 		.poll(() => document.querySelectorAll("[data-context-menu-content]").length)
 		.toBe(1);
 	await expectExists(page.getByTestId(`content-${order.at(-1)}`));
+});
+
+describe("releasing the pointer over an item", () => {
+	function pointerEvent(type: string, init: PointerEventInit) {
+		return new PointerEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			pointerType: "mouse",
+			isPrimary: true,
+			...init,
+		});
+	}
+
+	async function openAndRelease(init: PointerEventInit) {
+		const t = await open();
+		const checkedBinding = page.getByTestId("checked-binding");
+		await expect.element(checkedBinding).toMatchTextContent("false");
+		// the pointer is still down after the right click opened the menu
+		page.getByTestId("checkbox-item").element().dispatchEvent(pointerEvent("pointerup", init));
+		// give a selection the chance to happen
+		await new Promise((r) => setTimeout(r, 100));
+		return { ...t, checkedBinding };
+	}
+
+	it("should not select the item when the right button that opened the menu is released over it (#1955)", async () => {
+		const t = await openAndRelease({ button: 2, buttons: 0 });
+		await expect.element(t.checkedBinding).toMatchTextContent("false");
+		await expectExists(t.getContent());
+	});
+
+	it("should not select the item when a ctrl+click that opened the menu is released over it", async () => {
+		const t = await openAndRelease({ button: 0, ctrlKey: true });
+		await expect.element(t.checkedBinding).toMatchTextContent("false");
+		await expectExists(t.getContent());
+	});
+
+	it("should select the item when the primary button is released over it after the menu opened", async () => {
+		const t = await openAndRelease({ button: 0 });
+		await expect.element(t.checkedBinding).toMatchTextContent("true");
+	});
 });
