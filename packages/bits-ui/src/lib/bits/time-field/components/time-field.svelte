@@ -64,7 +64,7 @@
 		}
 	);
 
-	TimeFieldRootState.create({
+	const root = TimeFieldRootState.create({
 		value: boxWith(
 			() => value,
 			(v) => {
@@ -94,6 +94,11 @@
 		errorMessageId: boxWith(() => errorMessageId),
 		isInvalidProp: boxWith(() => undefined),
 	});
+
+	/** Clears both complete and partially entered times. */
+	export function clear() {
+		root.clear();
+	}
 </script>
 
 {@render children?.()}

@@ -234,6 +234,24 @@ For complete control over the component's state, use a [Function Binding](https:
 </DateField.Root>
 ```
 
+### Clearing the Field
+
+The bound value can still be `undefined` while some segments contain text. Use the root
+component's `clear()` method to reset both the value and the displayed segments.
+
+```svelte
+<script lang="ts">
+  import { TimeField } from "bits-ui";
+
+  let field: ReturnType<typeof TimeField.Root>;
+</script>
+
+<button type="button" onclick={() => field.clear()}>Clear time</button>
+<TimeField.Root bind:this={field}>
+  <!-- ... -->
+</TimeField.Root>
+```
+
 ## Default Value
 
 Often, you'll want to start the `TimeField.Root` component with a default value. Likely this value will come from a database in the format of an ISO 8601 string. You can use the `parseDateTime` function from the `@internationalized/date` package to parse the string into a `CalendarDateTime` object.
