@@ -381,6 +381,15 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 		this.value.current = value;
 	}
 
+	clear() {
+		this.segmentValues = this.#initializeTimeSegmentValues();
+		this.states = initTimeSegmentStates();
+		this.hourInputDayPeriodHint = null;
+		if (this.value.current !== undefined) {
+			this.setValue(undefined);
+		}
+	}
+
 	syncSegmentValues(value: TimeValue) {
 		const timeValues = EDITABLE_TIME_SEGMENT_PARTS.map((part) => {
 			if (part === "dayPeriod") {

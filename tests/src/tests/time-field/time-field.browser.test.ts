@@ -852,6 +852,33 @@ it("should reset the segment values when the value is reset", async () => {
 	await expect.element(t.getMinute()).toMatchTextContent(TIME_PLACEHOLDER);
 });
 
+it("should clear a partially entered time", async () => {
+	const t = await setup({ hourCycle: 24 });
+
+	await t.getHour().click();
+	await userEvent.keyboard("{1}{2}");
+	await expect.element(t.getHour()).toHaveTextContent("12");
+	await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	expect(t.value.element().textContent).toBe("");
+
+	await page.getByTestId("clear").click();
+
+	await expect.element(t.getHour()).toHaveTextContent(TIME_PLACEHOLDER);
+	await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+});
+
+it("should clear a complete time and notify the consumer", async () => {
+	const onValueChange = vi.fn();
+	const t = await setup({ value: time, onValueChange });
+
+	await page.getByTestId("clear").click();
+
+	await expect.element(t.getHour()).toHaveTextContent(TIME_PLACEHOLDER);
+	await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	expect(t.value.element().textContent).toBe("");
+	expect(onValueChange).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
 it("should hide timezone when hideTimeZone is true", async () => {
 	await setup({
 		value: zonedDateTime,
