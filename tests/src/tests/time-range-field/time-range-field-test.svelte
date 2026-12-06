@@ -27,6 +27,9 @@
 	<div data-testid="value">{value}</div>
 	<div data-testid="start-value">{value?.start?.toString()}</div>
 	<div data-testid="end-value">{value?.end?.toString()}</div>
+	<button data-testid="reset" onclick={() => (value = { start: undefined, end: undefined })}>
+		reset
+	</button>
 	<TimeRangeField.Root bind:value bind:placeholder {...restProps} data-testid="root">
 		<TimeRangeField.Label data-testid="label">Label</TimeRangeField.Label>
 		{#each ["start", "end"] as const as type (type)}
