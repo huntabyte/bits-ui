@@ -288,7 +288,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 					this.#segmentClearedValue = false;
 					return;
 				}
-				this.segmentValues = this.#initializeTimeSegmentValues();
+				this.resetSegmentValues();
 			}
 		});
 
@@ -303,6 +303,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 				}
 			}
 		);
+	}
+
+	resetSegmentValues() {
+		this.segmentValues = this.#initializeTimeSegmentValues();
 	}
 
 	#initializeTimeSegmentValues(): TimeSegmentObj {
