@@ -258,6 +258,23 @@ it("should populate calendar date with keyboard", async () => {
 	await expect.element(t.end.value).toMatchTextContent("12:35:00");
 });
 
+it("should clear the start value when a start segment is cleared with backspace", async () => {
+	const t = await setup({
+		value: { start: new Time(12, 30), end: new Time(17, 30) },
+		hourCycle: 24,
+		startProps: { name: "start-hidden-input" },
+	});
+	await expect.element(t.start.getHiddenInput()).toHaveValue("12:30:00");
+
+	await t.start.getMinute().click();
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await userEvent.keyboard(kbd.BACKSPACE);
+
+	await expect.element(t.start.getMinute()).toMatchTextContent("––");
+	await expect.element(t.start.getHour()).toMatchTextContent("12");
+	await expect.element(t.start.getHiddenInput()).toHaveValue("");
+});
+
 // function extractTime(time: TimeValue): string {
 // 	if (time instanceof Time) {
 // 		return time.toString();

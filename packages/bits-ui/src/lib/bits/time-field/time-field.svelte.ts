@@ -173,6 +173,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 	descriptionNode = $state<HTMLElement | null>(null);
 	validationNode = $state<HTMLElement | null>(null);
 	states = initTimeSegmentStates();
+	#segmentClearedValue = false;
 	hourInputDayPeriodHint: TimeSegmentObj["dayPeriod"] = null;
 	dayPeriodNode = $state<HTMLElement | null>(null);
 	name = $state("");
@@ -283,6 +284,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 
 		$effect(() => {
 			if (this.value.current === undefined) {
+				if (this.#segmentClearedValue) {
+					this.#segmentClearedValue = false;
+					return;
+				}
 				this.segmentValues = this.#initializeTimeSegmentValues();
 			}
 		});
@@ -568,6 +573,13 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 					timeRef: this.timeRef,
 				})
 			);
+		} else {
+			// only flag the clear when the value actually changes, otherwise the effect
+			// that consumes the flag never runs and it would skip the next external reset
+			if (this.value.current !== undefined) {
+				this.#segmentClearedValue = true;
+			}
+			this.setValue(undefined);
 		}
 	}
 
