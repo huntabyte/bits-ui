@@ -1,5 +1,15 @@
 # bits-ui
 
+## 2.24.1
+
+### Patch Changes
+
+- fix(TimeRangeField, DateRangeField): reset partially entered segments when `value` is set to `{ start: undefined, end: undefined }` ([#2326](https://github.com/huntabyte/bits-ui/pull/2326))
+
+- fix(Slider): start steps at `min` and keep them within `max` when `min`, `max`, and `step` are short decimals ([#2321](https://github.com/huntabyte/bits-ui/pull/2321))
+
+- fix(TimeField): clear the bound value when a segment is cleared with Backspace instead of keeping the last complete time ([#2327](https://github.com/huntabyte/bits-ui/pull/2327))
+
 ## 2.24.0
 
 ### Minor Changes
