@@ -1,10 +1,12 @@
 <script lang="ts" module>
 	import { Pagination, type WithoutChildrenOrChild } from "bits-ui";
-	export type PaginationTestProps = WithoutChildrenOrChild<Pagination.RootProps>;
+	export type PaginationTestProps = WithoutChildrenOrChild<Pagination.RootProps> & {
+		disabledPage?: number;
+	};
 </script>
 
 <script lang="ts">
-	let { count = 100, perPage = 10, ...restProps }: PaginationTestProps = $props();
+	let { count = 100, perPage = 10, disabledPage, ...restProps }: PaginationTestProps = $props();
 </script>
 
 <main>
@@ -22,7 +24,11 @@
 					{#if page.type === "ellipsis"}
 						<span>...</span>
 					{:else if page.type === "page"}
-						<Pagination.Page {page} data-testid="page-{page.value}">
+						<Pagination.Page
+							{page}
+							disabled={page.value === disabledPage}
+							data-testid="page-{page.value}"
+						>
 							{page.value}
 						</Pagination.Page>
 					{/if}
