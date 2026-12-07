@@ -11,6 +11,7 @@ import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getElemDirection } from "#lib/internal/locale.js";
 import { kbd } from "#lib/internal/kbd.js";
 import { getDirectionalKeys } from "#lib/internal/get-directional-keys.js";
+import { isDisabledElement } from "#lib/internal/is.js";
 import { type Orientation, useId } from "#lib/shared/index.js";
 import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
@@ -276,17 +277,18 @@ function handleTriggerKeydown(
 	root: PaginationRootState
 ) {
 	if (!node || !root.opts.ref.current) return;
-	const items = root.getPageTriggerNodes();
+	const triggers = root.getPageTriggerNodes();
 	const nextButton = root.getButtonNode("next");
 	const prevButton = root.getButtonNode("prev");
 
 	if (prevButton) {
-		items.unshift(prevButton);
+		triggers.unshift(prevButton);
 	}
 	if (nextButton) {
-		items.push(nextButton);
+		triggers.push(nextButton);
 	}
 
+	const items = triggers.filter((trigger) => trigger === node || !isDisabledElement(trigger));
 	const currentIndex = items.indexOf(node);
 
 	const dir = getElemDirection(root.opts.ref.current);
