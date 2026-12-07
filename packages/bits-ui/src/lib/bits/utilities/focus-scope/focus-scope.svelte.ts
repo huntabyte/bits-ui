@@ -19,6 +19,16 @@ function retargetToScopeTree(node: Node | null, container: HTMLElement): Node | 
 	return null;
 }
 
+/** Whether `node` is inside `container`, across shadow boundaries nested in it. */
+function scopeContains(container: HTMLElement, node: Node | null): boolean {
+	const target = retargetToScopeTree(node, container);
+	return target !== null && container.contains(target);
+}
+
+function getTabbables(container: HTMLElement): HTMLElement[] {
+	return tabbable(container, { includeContainer: false, getShadowRoot: true }) as HTMLElement[];
+}
+
 interface FocusScopeOpts extends ReadableBoxedValues<{
 	onOpenAutoFocus: (event: Event) => void;
 	onCloseAutoFocus: (event: Event) => void;
@@ -37,6 +47,7 @@ interface FocusScopeUseOpts
 
 export class FocusScope {
 	#paused = false;
+	#trapping = false;
 	#container: HTMLElement | null = null;
 	#manager = FocusScopeManager.getInstance();
 	#cleanupFns: Array<() => void> = [];
@@ -48,6 +59,15 @@ export class FocusScope {
 
 	get paused() {
 		return this.#paused;
+	}
+
+	/** Whether this scope has its focus trap installed. */
+	get trapping() {
+		return this.#trapping;
+	}
+
+	get container() {
+		return this.#container;
 	}
 
 	pause() {
@@ -87,6 +107,7 @@ export class FocusScope {
 		// handle close auto-focus
 		this.#handleCloseAutoFocus();
 
+		this.#trapping = false;
 		this.#manager.unregister(this);
 		this.#manager.clearPreFocusMemory(this);
 		this.#container = null;
@@ -153,21 +174,27 @@ export class FocusScope {
 	#setupEventListeners() {
 		if (!this.#container || !this.#opts.trap.current) return;
 
+		this.#trapping = true;
 		const container = this.#container;
 		const doc = container.ownerDocument;
 
 		const handleFocus = (e: FocusEvent) => {
-			if (this.#paused || !this.#manager.isActiveScope(this)) return;
+			if (!this.#manager.isTrapOwner(this)) return;
 
-			const target = retargetToScopeTree(
-				e.composedPath()[0] as Node,
-				container
-			) as HTMLElement | null;
+			const focused = e.composedPath()[0] as Node;
+			const target = retargetToScopeTree(focused, container) as HTMLElement | null;
 			const isInside = target !== null && container.contains(target);
 
 			if (isInside) {
 				// store last focused element
 				this.#manager.setFocusMemory(this, target);
+			} else if (
+				this.#manager
+					.getChildScopes(this)
+					.some((s) => s.container && scopeContains(s.container, focused))
+			) {
+				// focus moved into a non-trapping scope opened on top of this one
+				return;
 			} else {
 				// focus escaped - bring it back
 				const lastFocused = this.#manager.getFocusMemory(this);
@@ -184,27 +211,44 @@ export class FocusScope {
 		};
 
 		const handleKeydown = (e: KeyboardEvent) => {
-			if (!this.#opts.loop || this.#paused || e.key !== "Tab") return;
-			if (!this.#manager.isActiveScope(this)) return;
+			if (!this.#opts.loop || e.key !== "Tab" || e.defaultPrevented) return;
+			if (!this.#manager.isTrapOwner(this)) return;
 
-			const tabbables = this.#getTabbables();
-			if (tabbables.length === 0) return;
+			// non-trapping scopes opened on top of this one (e.g. a portaled popover) join the
+			// tab loop after this scope. Tab moves natively within a region; at a region's edge
+			// it moves to the next region with tabbables, wherever the regions sit in the DOM.
+			const containers = [container];
+			for (const s of this.#manager.getChildScopes(this)) {
+				if (s.container && !containers.some((c) => scopeContains(c, s.container))) {
+					containers.push(s.container);
+				}
+			}
+			const regions = containers.map((c) => ({ container: c, tabbables: getTabbables(c) }));
 
-			const first = tabbables[0];
-			const last = tabbables[tabbables.length - 1];
+			const active = getActiveElement(doc);
+			const index = regions.findIndex((r) => scopeContains(r.container, active));
+			if (index === -1) return;
 
-			if (!e.shiftKey && getActiveElement(doc) === last) {
+			const { container: region, tabbables: current } = regions[index]!;
+			const edge = e.shiftKey ? current[0] : current[current.length - 1];
+			// the region's own container precedes its tabbables, so Shift+Tab from it is an edge
+			const atEdge =
+				current.length === 0 || active === edge || (e.shiftKey && active === region);
+			if (!atEdge) return;
+
+			const n = regions.length;
+			for (let step = 1; step <= n; step++) {
+				const next = regions[(index + (e.shiftKey ? n - step : step)) % n]!.tabbables;
+				if (next.length === 0) continue;
 				e.preventDefault();
-				first!.focus();
-			} else if (e.shiftKey && getActiveElement(doc) === first) {
-				e.preventDefault();
-				last!.focus();
+				(e.shiftKey ? next[next.length - 1] : next[0])!.focus();
+				return;
 			}
 		};
 
 		this.#cleanupFns.push(
 			on(doc, "focusin", handleFocus, { capture: true }),
-			on(container, "keydown", handleKeydown)
+			on(doc, "keydown", handleKeydown)
 		);
 
 		const observer = new MutationObserver(() => {
@@ -234,12 +278,7 @@ export class FocusScope {
 	}
 
 	#getTabbables(): HTMLElement[] {
-		if (!this.#container) return [];
-
-		return tabbable(this.#container, {
-			includeContainer: false,
-			getShadowRoot: true,
-		}) as HTMLElement[];
+		return this.#container ? getTabbables(this.#container) : [];
 	}
 
 	#getFirstTabbable(): HTMLElement | null {
