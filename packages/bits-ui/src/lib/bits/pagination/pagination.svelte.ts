@@ -166,6 +166,7 @@ export class PaginationPageState {
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.key === kbd.SPACE || e.key === kbd.ENTER) {
 			e.preventDefault();
+			if (this.opts.disabled.current) return;
 			this.root.setPage(this.opts.page.current.value);
 		} else {
 			handleTriggerKeydown(e, this.opts.ref.current, this.root);
@@ -180,6 +181,7 @@ export class PaginationPageState {
 				"data-value": `${this.opts.page.current.value}`,
 				"data-selected": this.#isSelected ? "" : undefined,
 				[paginationAttrs.page]: "",
+				disabled: this.opts.disabled.current,
 				//
 				onclick: this.onclick,
 				onkeydown: this.onkeydown,

@@ -96,3 +96,25 @@ it.runIf(server.browser === "webkit")(
 		await expect.element(page.getByTestId("prev-button")).not.toHaveFocus();
 	}
 );
+
+it("should apply the `disabled` attribute to a disabled page", async () => {
+	await setup({ count: 100, disabledPage: 2 });
+	await expect.element(page.getByTestId("page-2")).toBeDisabled();
+	await expect.element(page.getByTestId("page-3")).not.toBeDisabled();
+});
+
+it.each([kbd.ENTER, kbd.SPACE])("should not change to a disabled page with %s", async (key) => {
+	await setup({ count: 100, disabledPage: 2 });
+	(page.getByTestId("page-2").element() as HTMLElement).focus();
+	await userEvent.keyboard(key);
+	await expect.element(page.getByTestId("current-page")).toHaveTextContent("1");
+});
+
+it("should skip a disabled page with arrow keys", async () => {
+	await setup({ count: 100, disabledPage: 2 });
+	(page.getByTestId("page-1").element() as HTMLElement).focus();
+	await userEvent.keyboard(kbd.ARROW_RIGHT);
+	await expect.element(page.getByTestId("page-3")).toHaveFocus();
+	await userEvent.keyboard(kbd.ARROW_LEFT);
+	await expect.element(page.getByTestId("page-1")).toHaveFocus();
+});
