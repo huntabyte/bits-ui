@@ -288,7 +288,7 @@ function handleTriggerKeydown(
 		triggers.push(nextButton);
 	}
 
-	const items = triggers.filter((trigger) => !isDisabledElement(trigger));
+	const items = triggers.filter((trigger) => trigger === node || !isDisabledElement(trigger));
 	const currentIndex = items.indexOf(node);
 
 	const dir = getElemDirection(root.opts.ref.current);
