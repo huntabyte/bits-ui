@@ -22,6 +22,7 @@ import DialogShadowRootTest from "./dialog-shadow-root-test.svelte";
 import DialogShadowFieldTest from "./dialog-shadow-field-test.svelte";
 import DialogOpenOnMountTest from "./dialog-open-on-mount-test.svelte";
 import DialogBodyPointerTest from "./dialog-body-pointer-test.svelte";
+import DialogNestedPopoverTest from "./dialog-nested-popover-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -251,6 +252,78 @@ describe("Focus Management", () => {
 		await expect.element(page.getByTestId("close-focus-override")).toHaveFocus();
 	});
 
+	it.each([
+		{
+			name: "portaled popover",
+			props: {},
+			forward: ["first", "popover-trigger", "last", "in-popover"],
+		},
+		{
+			name: "inline popover",
+			props: { popoverPortalDisabled: true },
+			forward: ["first", "popover-trigger", "in-popover", "last"],
+		},
+		{
+			name: "inline dialog with a page tab stop before the portaled popover",
+			props: { dialogPortalDisabled: true },
+			forward: ["first", "popover-trigger", "last", "in-popover"],
+		},
+	])(
+		"should keep Tab looping through the dialog and a nested `trapFocus={false}` popover ($name)",
+		async ({ props, forward }) => {
+			await render(DialogNestedPopoverTest, props);
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("content"));
+			await waitForDismissibleLayer(page.getByTestId("content"));
+			await page.getByTestId("popover-trigger").click();
+			await expectExists(page.getByTestId("popover-content"));
+
+			const expectFocus = async (id: string) => {
+				await expect.element(page.getByTestId(id)).toHaveFocus();
+			};
+
+			(page.getByTestId("in-popover").element() as HTMLElement).focus();
+			const start = forward.indexOf("in-popover");
+			for (let i = 1; i <= forward.length; i++) {
+				await userEvent.keyboard(kbd.TAB);
+				await expectFocus(forward[(start + i) % forward.length]!);
+			}
+			for (let i = 1; i <= forward.length; i++) {
+				await userEvent.keyboard(kbd.SHIFT_TAB);
+				await expectFocus(forward[(start - i + forward.length) % forward.length]!);
+			}
+		}
+	);
+
+	it.each([
+		["Behind the dialog", "behind"],
+		["After the dialog", "after"],
+	])(
+		"should pull focus moved to %s back while a nested `trapFocus={false}` popover is open",
+		async (_, id) => {
+			await render(DialogNestedPopoverTest);
+			await page.getByTestId("trigger").click();
+			await waitForDismissibleLayer(page.getByTestId("content"));
+			await page.getByTestId("popover-trigger").click();
+			await expect.element(page.getByTestId("in-popover")).toHaveFocus();
+
+			(page.getByTestId(id).element() as HTMLElement).focus();
+			await expect.element(page.getByTestId("popover-trigger")).toHaveFocus();
+		}
+	);
+
+	it("should move Shift+Tab from a nested popover's content element to the dialog", async () => {
+		await render(DialogNestedPopoverTest, { dialogPortalDisabled: true });
+		await page.getByTestId("trigger").click();
+		await waitForDismissibleLayer(page.getByTestId("content"));
+		await page.getByTestId("popover-trigger").click();
+		await expect.element(page.getByTestId("in-popover")).toHaveFocus();
+
+		(page.getByTestId("popover-content").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.SHIFT_TAB);
+		await expect.element(page.getByTestId("last")).toHaveFocus();
+	});
+
 	it("should trap focus and allow Escape to close when only one focusable element exists", async () => {
 		await render(DialogSingleFocusableTest);
 		const trigger = page.getByTestId("trigger");
@@ -297,6 +370,40 @@ describe("Shadow Root", () => {
 			await userEvent.keyboard(kbd.ESCAPE);
 			await vi.waitFor(() => expect(get("content")).toBeNull());
 			await expectFocus("trigger");
+		} finally {
+			unmount(component);
+			host.remove();
+		}
+	});
+
+	it("should not pull focus out of a nested `trapFocus={false}` popover portaled outside the shadow root", async () => {
+		const host = document.body.appendChild(document.createElement("div"));
+		const shadowRoot = host.attachShadow({ mode: "open" });
+		const app = shadowRoot.appendChild(document.createElement("div"));
+		const portalTo = shadowRoot.appendChild(document.createElement("div"));
+		const component = mount(DialogShadowRootTest, {
+			target: app,
+			props: { portalTo, withPopover: true },
+		});
+		const get = (id: string) => shadowRoot.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+		try {
+			get("trigger")!.focus();
+			await userEvent.keyboard(kbd.ENTER);
+			await vi.waitFor(() => expect(shadowRoot.activeElement).toBe(get("first")));
+
+			get("popover-trigger")!.click();
+			const inPopover = await vi.waitFor(() => {
+				const el = document.querySelector<HTMLElement>('[data-testid="in-popover"]');
+				expect(el).not.toBeNull();
+				return el!;
+			});
+			inPopover.focus();
+			await new Promise((r) => requestAnimationFrame(r));
+			await vi.waitFor(() => expect(document.activeElement).toBe(inPopover));
+
+			await userEvent.keyboard(kbd.TAB);
+			await vi.waitFor(() => expect(shadowRoot.activeElement).toBe(get("first")));
 		} finally {
 			unmount(component);
 			host.remove();

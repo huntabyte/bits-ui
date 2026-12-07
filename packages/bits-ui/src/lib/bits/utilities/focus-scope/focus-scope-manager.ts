@@ -56,6 +56,26 @@ export class FocusScopeManager {
 		return this.getActive() === scope;
 	}
 
+	/**
+	 * Whether `scope` is the topmost trapping scope. Non-trapping scopes opened on top of it
+	 * (e.g. a menu, tooltip or `trapFocus={false}` popover) don't release its trap.
+	 */
+	isTrapOwner(scope: FocusScope): boolean {
+		if (!scope.trapping) return false;
+		for (const s of this.#scopeStack.current) {
+			if (s === scope) return true;
+			if (s.trapping) return false;
+		}
+		return false;
+	}
+
+	/** The scopes opened on top of `scope`, oldest first. */
+	getChildScopes(scope: FocusScope): FocusScope[] {
+		const stack = this.#scopeStack.current;
+		const index = stack.indexOf(scope);
+		return index === -1 ? [] : stack.slice(0, index).reverse();
+	}
+
 	setPreFocusMemory(scope: FocusScope, element: HTMLElement) {
 		this.#preFocusHistory.set(scope, element);
 	}
