@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import PaginationTest, { type PaginationTestProps } from "./pagination-test.svelte";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { getTestKbd } from "../utils.js";
+
+const kbd = getTestKbd();
 
 async function setup(props: PaginationTestProps = { count: 100 }) {
 	await render(PaginationTest, { ...props });
@@ -52,4 +55,18 @@ it("should display the correct range of items being displayed", async () => {
 	await t.next.click();
 	await expect.element(page.getByTestId("range-start")).toMatchTextContent("11");
 	await expect.element(page.getByTestId("range-end")).toMatchTextContent("20");
+});
+
+it.each([
+	[kbd.ARROW_RIGHT, 1, "next-button"],
+	[kbd.HOME, 1, "next-button"],
+	[kbd.ARROW_LEFT, 2, "prev-button"],
+	[kbd.END, 2, "prev-button"],
+])("should skip disabled buttons with %s on page %i", async (key, currentPage, trigger) => {
+	await setup({ count: 20, page: currentPage, loop: true });
+
+	(page.getByTestId(trigger).element() as HTMLElement).focus();
+	await userEvent.keyboard(key);
+
+	await expect.element(page.getByTestId(`page-${currentPage}`)).toHaveFocus();
 });
