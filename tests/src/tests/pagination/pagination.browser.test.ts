@@ -48,6 +48,13 @@ it("should change on clicked button", async () => {
 	await expect.element(page.getByTestId("current-page")).toMatchTextContent("10");
 });
 
+it("should use the provided page label and keep the default for unlabeled pages", async () => {
+	await setup({ count: 20, pageLabel: (value) => (value === 2 ? "Sida 2" : undefined) });
+
+	await expect.element(page.getByTestId("page-1")).toHaveAccessibleName("Page 1");
+	await expect.element(page.getByTestId("page-2")).toHaveAccessibleName("Sida 2");
+});
+
 it("should display the correct range of items being displayed", async () => {
 	const t = await setup();
 	await expect.element(page.getByTestId("range-start")).toMatchTextContent("1");
