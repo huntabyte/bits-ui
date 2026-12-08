@@ -994,6 +994,8 @@ export class MenuContentState {
 		this.#handleTypeaheadSearch = new DOMTypeahead({
 			getActiveElement: () => this.domContext.getActiveElement(),
 			getWindow: () => this.domContext.getWindow(),
+			getItemText: (item) =>
+				item.getAttribute("data-text-value")?.trim() || (item.textContent?.trim() ?? ""),
 		}).handleTypeaheadSearch;
 		this.rovingFocusGroup = new RovingFocusGroup({
 			rootNode: boxWith(() => this.parentMenu.contentNode),
@@ -1250,6 +1252,7 @@ interface MenuItemSharedStateOpts
 		WithRefOpts,
 		ReadableBoxedValues<{
 			disabled: boolean;
+			textValue: string | undefined;
 		}> {}
 
 class MenuItemSharedState {
@@ -1312,6 +1315,7 @@ class MenuItemSharedState {
 				"aria-disabled": boolToStr(this.opts.disabled.current),
 				"data-disabled": boolToEmptyStrOrUndef(this.opts.disabled.current),
 				"data-highlighted": this.#isFocused ? "" : undefined,
+				"data-text-value": this.opts.textValue.current,
 				[this.content.parentMenu.root.getBitsAttr("item")]: "",
 				//
 				onpointermove: this.onpointermove,

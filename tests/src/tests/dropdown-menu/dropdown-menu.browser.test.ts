@@ -24,6 +24,7 @@ import DropdownMenuFieldsetDisabledTest from "./dropdown-menu-fieldset-disabled-
 import DropdownMenuTooltipTriggerTest from "./dropdown-menu-tooltip-trigger-test.svelte";
 import DropdownMenuScrollItemsTest from "./dropdown-menu-scroll-items-test.svelte";
 import MenuSubDirectionTest from "./menu-sub-direction-test.svelte";
+import DropdownMenuTextValueTest from "./dropdown-menu-text-value-test.svelte";
 
 const kbd = getTestKbd();
 const OPEN_KEYS = [kbd.ENTER, kbd.ARROW_DOWN, kbd.SPACE];
@@ -1357,4 +1358,31 @@ describe("submenu direction", () => {
 			}
 		);
 	});
+});
+
+it("should use `textValue` for typeahead instead of the item's text content", async () => {
+	render(DropdownMenuTextValueTest);
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+
+	await userEvent.keyboard("b");
+	await expect.element(page.getByTestId("banana")).toHaveFocus();
+});
+
+it("should use `textValue` for typeahead on checkbox items", async () => {
+	render(DropdownMenuTextValueTest);
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+
+	await userEvent.keyboard("c");
+	await expect.element(page.getByTestId("cherry")).toHaveFocus();
+});
+
+it("should fall back to the item's text content for typeahead without `textValue`", async () => {
+	render(DropdownMenuTextValueTest);
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+
+	await userEvent.keyboard("d");
+	await expect.element(page.getByTestId("date")).toHaveFocus();
 });

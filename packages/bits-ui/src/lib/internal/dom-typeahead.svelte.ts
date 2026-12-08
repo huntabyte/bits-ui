@@ -7,6 +7,7 @@ type DOMTypeaheadOptions = {
 	getCurrentItem?: () => HTMLElement | null;
 	getActiveElement: () => HTMLElement | null;
 	getWindow: () => Window & typeof globalThis;
+	getItemText?: (item: HTMLElement) => string;
 };
 
 export class DOMTypeahead {
@@ -38,12 +39,14 @@ export class DOMTypeahead {
 		this.#search.current = this.#search.current + key;
 		const currentItem = this.#getCurrentItem();
 
-		const currentMatch =
-			candidates.find((item) => item === currentItem)?.textContent?.trim() ?? "";
+		const getItemText =
+			this.#opts.getItemText ?? ((item: HTMLElement) => item.textContent?.trim() ?? "");
+		const current = candidates.find((item) => item === currentItem);
+		const currentMatch = current ? getItemText(current) : "";
 
-		const values = candidates.map((item) => item.textContent?.trim() ?? "");
+		const values = candidates.map(getItemText);
 		const nextMatch = getNextMatch(values, this.#search.current, currentMatch);
-		const newItem = candidates.find((item) => item.textContent?.trim() === nextMatch);
+		const newItem = candidates.find((item) => getItemText(item) === nextMatch);
 		if (newItem) this.#onMatch(newItem);
 		return newItem;
 	}
