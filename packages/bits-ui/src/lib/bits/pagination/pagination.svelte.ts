@@ -177,7 +177,6 @@ export class PaginationPageState {
 		() =>
 			({
 				id: this.opts.id.current,
-				"aria-label": `Page ${this.opts.page.current.value}`,
 				"data-value": `${this.opts.page.current.value}`,
 				"data-selected": this.#isSelected ? "" : undefined,
 				[paginationAttrs.page]: "",

@@ -2,11 +2,18 @@
 	import { Pagination, type WithoutChildrenOrChild } from "bits-ui";
 	export type PaginationTestProps = WithoutChildrenOrChild<Pagination.RootProps> & {
 		disabledPage?: number;
+		pageLabel?: (page: number) => string | undefined;
 	};
 </script>
 
 <script lang="ts">
-	let { count = 100, perPage = 10, disabledPage, ...restProps }: PaginationTestProps = $props();
+	let {
+		count = 100,
+		perPage = 10,
+		disabledPage,
+		pageLabel,
+		...restProps
+	}: PaginationTestProps = $props();
 </script>
 
 <main>
@@ -26,6 +33,7 @@
 					{:else if page.type === "page"}
 						<Pagination.Page
 							{page}
+							aria-label={pageLabel?.(page.value)}
 							disabled={page.value === disabledPage}
 							data-testid="page-{page.value}"
 						>
