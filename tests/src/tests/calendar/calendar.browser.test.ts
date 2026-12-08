@@ -157,6 +157,22 @@ describe("type='single'", () => {
 	});
 
 	describe("Navigation", () => {
+		it("should default the prev/next button `aria-label`", async () => {
+			const t = await setup({ value: calendarDate });
+			await expect.element(t.prevButton).toHaveAttribute("aria-label", "Previous");
+			await expect.element(t.nextButton).toHaveAttribute("aria-label", "Next");
+		});
+
+		it("should respect a user-supplied prev/next button `aria-label`", async () => {
+			const t2 = await setup({
+				value: calendarDate,
+				prevLabel: "Previous month",
+				nextLabel: "Next month",
+			});
+			await expect.element(t2.prevButton).toHaveAttribute("aria-label", "Previous month");
+			await expect.element(t2.nextButton).toHaveAttribute("aria-label", "Next month");
+		});
+
 		it("should navigate the months forward using the next button", async () => {
 			await setup({ value: calendarDate });
 			const heading = page.getByTestId("heading");
