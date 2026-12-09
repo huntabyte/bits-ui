@@ -1,6 +1,6 @@
 import { Context } from "runed";
 import { boxWith, type ReadableBox, type ReadableBoxedValues } from "svelte-toolbelt";
-import type { BitsConfigPropsWithoutChildren } from "$lib/bits/utilities/config/types.js";
+import type { BitsConfigPropsWithoutChildren } from "#lib/bits/utilities/config/types.js";
 
 type BitsConfigStateProps = ReadableBoxedValues<BitsConfigPropsWithoutChildren>;
 
@@ -53,6 +53,7 @@ export class BitsConfigState {
 	constructor(parent: BitsConfigState | null, opts: BitsConfigStateProps) {
 		const resolveConfigOption = createConfigResolver(parent, opts);
 		this.opts = {
+			dir: resolveConfigOption((config) => config.dir),
 			defaultPortalTo: resolveConfigOption((config) => config.defaultPortalTo),
 			defaultLocale: resolveConfigOption((config) => config.defaultLocale),
 		};

@@ -2,13 +2,13 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import { DialogContentState } from "../dialog.svelte.js";
 	import type { DialogContentProps } from "../types.js";
-	import DismissibleLayer from "$lib/bits/utilities/dismissible-layer/dismissible-layer.svelte";
-	import EscapeLayer from "$lib/bits/utilities/escape-layer/escape-layer.svelte";
-	import FocusScope from "$lib/bits/utilities/focus-scope/focus-scope.svelte";
-	import TextSelectionLayer from "$lib/bits/utilities/text-selection-layer/text-selection-layer.svelte";
-	import { createId } from "$lib/internal/create-id.js";
-	import { noop } from "$lib/internal/noop.js";
-	import ScrollLock from "$lib/bits/utilities/scroll-lock/scroll-lock.svelte";
+	import DismissibleLayer from "#lib/bits/utilities/dismissible-layer/dismissible-layer.svelte";
+	import EscapeLayer from "#lib/bits/utilities/escape-layer/escape-layer.svelte";
+	import FocusScope from "#lib/bits/utilities/focus-scope/focus-scope.svelte";
+	import TextSelectionLayer from "#lib/bits/utilities/text-selection-layer/text-selection-layer.svelte";
+	import { createId } from "#lib/internal/create-id.js";
+	import { noop } from "#lib/internal/noop.js";
+	import ScrollLock from "#lib/bits/utilities/scroll-lock/scroll-lock.svelte";
 	const uid = $props.id();
 
 	let {
@@ -25,6 +25,7 @@
 		preventScroll = true,
 		preventOverflowTextSelection = true,
 		restoreScrollDelay = null,
+		preventBodyPointerEvents = true,
 		...restProps
 	}: DialogContentProps = $props();
 
@@ -36,6 +37,7 @@
 		),
 	});
 
+	const blockPointer = () => preventBodyPointerEvents || !contentState.root.overlayNode;
 	const mergedProps = $derived(mergeProps(restProps, contentState.props));
 </script>
 
@@ -77,14 +79,14 @@
 					>
 						{#if child}
 							{#if contentState.root.opts.open.current}
-								<ScrollLock {preventScroll} {restoreScrollDelay} />
+								<ScrollLock {preventScroll} {restoreScrollDelay} {blockPointer} />
 							{/if}
 							{@render child({
 								props: mergeProps(mergedProps, focusScopeProps),
 								...contentState.snippetProps,
 							})}
 						{:else}
-							<ScrollLock {preventScroll} />
+							<ScrollLock {preventScroll} {blockPointer} />
 							<div {...mergeProps(mergedProps, focusScopeProps)}>
 								{@render children?.()}
 							</div>

@@ -13,23 +13,24 @@ import type {
 	BitsMouseEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
+} from "#lib/internal/types.js";
 import {
 	boolToStr,
 	boolToEmptyStrOrUndef,
 	getDataOpenClosed,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
-import { kbd } from "$lib/internal/kbd.js";
-import type { Orientation } from "$lib/shared/index.js";
-import { createBitsAttrs } from "$lib/internal/attrs.js";
-import { RovingFocusGroup } from "$lib/internal/roving-focus-group.js";
+} from "#lib/internal/attrs.js";
+import { kbd } from "#lib/internal/kbd.js";
+import type { Orientation } from "#lib/shared/index.js";
+import { createBitsAttrs } from "#lib/internal/attrs.js";
+import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
 import { on } from "svelte/events";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import {
 	MountAnimationGuard,
 	measureWithoutAnimation,
-} from "$lib/internal/mount-animation.svelte.js";
+} from "#lib/internal/mount-animation.svelte.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const accordionAttrs = createBitsAttrs({
 	component: "accordion",
@@ -105,6 +106,7 @@ abstract class AccordionBaseState {
 	readonly rovingFocusGroup: RovingFocusGroup;
 	abstract readonly isMulti: boolean;
 	readonly attachment: RefAttachment;
+	readonly registeredItems = new Set<AccordionItemState>();
 
 	constructor(opts: AccordionBaseStateOpts) {
 		this.opts = opts;
@@ -117,6 +119,25 @@ abstract class AccordionBaseState {
 		});
 
 		this.attachment = attachRef(this.opts.ref);
+	}
+
+	registerItem(item: AccordionItemState) {
+		this.registeredItems.add(item);
+		return () => {
+			this.registeredItems.delete(item);
+		};
+	}
+
+	getAgentItems() {
+		return [...this.registeredItems].map((item) => {
+			const itemEl = item.opts.ref.current;
+			const trigger = itemEl?.querySelector<HTMLElement>(accordionAttrs.selector("trigger"));
+			return {
+				value: item.opts.value.current,
+				disabled: item.isDisabled,
+				element: trigger ?? itemEl,
+			};
+		});
 	}
 
 	abstract includesItem(item: string): boolean;
@@ -143,6 +164,54 @@ class AccordionSingleState extends AccordionBaseState {
 		this.opts = opts;
 		this.includesItem = this.includesItem.bind(this);
 		this.toggleItem = this.toggleItem.bind(this);
+
+		registerBitAgent(this, {
+			component: "accordion",
+			closed: true,
+			reveals: true,
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ value: this.opts.value.current }),
+			getItems: () =>
+				this.getAgentItems().map(({ value, disabled, element }) => ({
+					value,
+					element,
+					...(disabled ? { disabled: true } : {}),
+				})),
+			reveal: {
+				getCandidates: () =>
+					this.getAgentItems()
+						.filter((i) => !i.disabled && i.value !== this.opts.value.current)
+						.map((i) => ({ key: i.value, element: i.element })),
+				save: () => this.opts.value.current,
+				open: (key) => {
+					if (!this.opts.disabled.current) this.opts.value.current = key;
+				},
+				restore: (saved) => {
+					this.opts.value.current = String(saved ?? "");
+				},
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.opts.value.current = val == null ? "" : String(val);
+				},
+				open: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.opts.value.current = String(val ?? "");
+				},
+				close: (val?: unknown) => {
+					if (this.opts.disabled.current) return;
+					if (val === undefined || this.opts.value.current === String(val)) {
+						this.opts.value.current = "";
+					}
+				},
+				toggle: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.toggleItem(String(val ?? ""));
+				},
+			},
+		});
 	}
 
 	includesItem(item: string): boolean {
@@ -163,6 +232,66 @@ class AccordionMultiState extends AccordionBaseState {
 		this.#value = props.value;
 		this.includesItem = this.includesItem.bind(this);
 		this.toggleItem = this.toggleItem.bind(this);
+
+		registerBitAgent(this, {
+			component: "accordion",
+			closed: true,
+			reveals: true,
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ value: [...this.#value.current], multiple: true }),
+			getItems: () =>
+				this.getAgentItems().map(({ value, disabled, element }) => ({
+					value,
+					element,
+					...(disabled ? { disabled: true } : {}),
+				})),
+			reveal: {
+				getCandidates: () =>
+					this.getAgentItems()
+						.filter((i) => !i.disabled && !this.includesItem(i.value))
+						.map((i) => ({ key: i.value, element: i.element })),
+				save: () => [...this.#value.current],
+				open: (key) => {
+					if (!this.opts.disabled.current && !this.includesItem(key)) {
+						this.#value.current = [...this.#value.current, key];
+					}
+				},
+				restore: (saved) => {
+					this.#value.current = Array.isArray(saved) ? [...saved] : [];
+				},
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.#value.current = Array.isArray(val)
+						? val.map(String)
+						: val == null || val === ""
+							? []
+							: [String(val)];
+				},
+				open: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const key = String(val ?? "");
+					if (key && !this.includesItem(key)) {
+						this.#value.current = [...this.#value.current, key];
+					}
+				},
+				close: (val?: unknown) => {
+					if (this.opts.disabled.current) return;
+					if (val === undefined) {
+						this.#value.current = [];
+					} else {
+						const key = String(val);
+						this.#value.current = this.#value.current.filter((v) => v !== key);
+					}
+				},
+				toggle: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.toggleItem(String(val ?? ""));
+				},
+			},
+		});
 	}
 
 	includesItem(item: string): boolean {
@@ -214,6 +343,9 @@ export class AccordionItemState {
 			ref: boxWith(() => this.contentNode),
 			open: boxWith(() => this.isActive),
 		});
+
+		const unregisterItem = this.root.registerItem(this);
+		onDestroyEffect(unregisterItem);
 	}
 
 	updateValue(): void {

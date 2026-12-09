@@ -12,21 +12,22 @@ import {
 	boolToEmptyStrOrUndef,
 	getDataOpenClosed,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
-import { kbd } from "$lib/internal/kbd.js";
+} from "#lib/internal/attrs.js";
+import { kbd } from "#lib/internal/kbd.js";
 import type {
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	OnChangeFn,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
+} from "#lib/internal/types.js";
 import { on } from "svelte/events";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import {
 	MountAnimationGuard,
 	measureWithoutAnimation,
-} from "$lib/internal/mount-animation.svelte.js";
+} from "#lib/internal/mount-animation.svelte.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const collapsibleAttrs = createBitsAttrs({
 	component: "collapsible",
@@ -67,6 +68,57 @@ export class CollapsibleRootState {
 			open: this.opts.open,
 			onComplete: () => {
 				this.opts.onOpenChangeComplete.current(this.opts.open.current);
+			},
+		});
+
+		registerBitAgent(this, {
+			component: "collapsible",
+			reveals: true,
+			getElements: () => {
+				const root = this.opts.ref.current;
+				const trigger = root?.querySelector<HTMLElement>(
+					collapsibleAttrs.selector("trigger")
+				);
+				return [trigger, root];
+			},
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ open: this.opts.open.current }),
+			reveal: {
+				getCandidates: () => {
+					if (this.opts.open.current) return [];
+					const root = this.opts.ref.current;
+					const trigger = root?.querySelector<HTMLElement>(
+						collapsibleAttrs.selector("trigger")
+					);
+					return [{ key: "open", element: trigger ?? root }];
+				},
+				save: () => this.opts.open.current,
+				open: () => {
+					if (!this.opts.disabled.current) {
+						this.opts.open.current = true;
+					}
+				},
+				restore: (saved) => {
+					this.opts.open.current = Boolean(saved);
+				},
+			},
+			actions: {
+				setOpen: (open: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.opts.open.current = Boolean(open);
+				},
+				open: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.open.current = true;
+				},
+				close: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.open.current = false;
+				},
+				toggle: () => {
+					if (this.opts.disabled.current) return;
+					this.toggleOpen();
+				},
 			},
 		});
 	}

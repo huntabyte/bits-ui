@@ -332,16 +332,88 @@
 
 @layer components {
 	.link {
-		@apply hover:text-foreground/80 focus-visible:ring-foreground focus-visible:ring-offset-background rounded-xs focus-visible:outline-hidden inline-flex items-center gap-1 font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2;
+		@apply inline-flex items-center gap-1 rounded-xs font-medium underline underline-offset-4 hover:text-foreground/80 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden;
 	}
 
 	.search-result mark {
-		@apply dark:text-background text-foreground rounded bg-[#fdffa4] px-0.5 py-px;
+		@apply rounded bg-[#fdffa4] px-0.5 py-px text-foreground dark:text-background;
 	}
 }
 
 @utility extend-touch-target {
 	@media (pointer: coarse) {
 		@apply relative touch-manipulation after:absolute after:-inset-2;
+	}
+}
+
+@keyframes agent-value-flash {
+	from {
+		background-color: color-mix(in srgb, var(--tertiary) 30%, transparent);
+	}
+
+	to {
+		background-color: transparent;
+	}
+}
+
+@keyframes agent-approval-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes agent-dot-pulse {
+	0%,
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	50% {
+		opacity: 0.45;
+		transform: scale(0.85);
+	}
+}
+
+[data-agent-active] {
+	outline: 2px solid var(--tertiary);
+	outline-offset: 3px;
+	transition: outline-color 120ms ease;
+}
+
+.agent-ring-fade {
+	outline: 2px solid transparent;
+	outline-offset: 3px;
+	transition: outline-color 400ms ease;
+}
+
+.agent-value-flash {
+	animation: agent-value-flash 900ms ease-out;
+}
+
+.agent-approval-enter {
+	animation: agent-approval-in 160ms ease-out;
+}
+
+.agent-dot-pulse {
+	animation: agent-dot-pulse 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-agent-active],
+	.agent-ring-fade {
+		transition: none;
+	}
+
+	.agent-value-flash,
+	.agent-approval-enter,
+	.agent-dot-pulse {
+		animation: none;
 	}
 }

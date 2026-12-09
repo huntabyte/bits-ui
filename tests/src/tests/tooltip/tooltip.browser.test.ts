@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { mount, unmount, type Component } from "svelte";
+import { mount, unmount, tick, type Component } from "svelte";
 import { getTestKbd } from "../utils.js";
 import TooltipTest, { type TooltipTestProps } from "./tooltip-test.svelte";
 import type { TooltipForceMountTestProps } from "./tooltip-force-mount-test.svelte";
@@ -19,6 +19,9 @@ import TooltipSingletonEdgeTest from "./tooltip-singleton-edge-test.svelte";
 import TooltipSafePolygonIntermediateTargetTest from "./tooltip-safe-polygon-intermediate-target-test.svelte";
 import TooltipTetherGapTest from "./tooltip-tether-gap-test.svelte";
 import TooltipScrollContainerTest from "./tooltip-scroll-container-test.svelte";
+import TooltipTriggerTeardownTest from "./tooltip-trigger-teardown-test.svelte";
+import TooltipTriggerDetachTest from "./tooltip-trigger-detach-test.svelte";
+import TooltipTetherRegistryTest from "./tooltip-tether-registry-test.svelte";
 import { expectExists, expectNotExists, observeTransitionAttrs } from "../browser-utils";
 import { page, userEvent } from "vitest/browser";
 
@@ -137,6 +140,50 @@ it("should open on focus and close on blur", async () => {
 	await expectExists(page.getByTestId("content"));
 
 	(t.trigger.element() as HTMLElement).blur();
+	await expectNotExists(page.getByTestId("content"));
+});
+
+it.each(["root", "provider"] as const)(
+	"should close when the %s becomes disabled while open",
+	async (source) => {
+		const t = await render(TooltipTest);
+		const trigger = page.getByTestId("trigger");
+		(trigger.element() as HTMLElement).focus();
+		await expectExists(page.getByTestId("content"));
+
+		await t.rerender(
+			source === "root" ? { disabled: true } : { providerProps: { disabled: true } }
+		);
+		await expectNotExists(page.getByTestId("content"));
+		await expect.element(page.getByTestId("binding")).toHaveTextContent("false");
+	}
+);
+
+it.each([false, true])(
+	"should stay open on pointer leave while the trigger has keyboard focus (disableHoverableContent: %s)",
+	async (disableHoverableContent) => {
+		const t = await setup({ providerProps: { disableHoverableContent } });
+		await userEvent.tab();
+		await expectExists(page.getByTestId("content"));
+
+		await t.trigger.hover();
+		await page.getByTestId("outside").hover();
+		// wait past the safe polygon's transit intent timeout
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		await expectExists(page.getByTestId("content"));
+	}
+);
+
+it("should close on pointer leave when hover reopens the tooltip after escape", async () => {
+	const t = await setup();
+	await userEvent.tab();
+	await expectExists(page.getByTestId("content"));
+	await userEvent.keyboard(kbd.ESCAPE);
+	await expectNotExists(page.getByTestId("content"));
+
+	await t.trigger.hover();
+	await expectExists(page.getByTestId("content"));
+	await page.getByTestId("outside").hover();
 	await expectNotExists(page.getByTestId("content"));
 });
 
@@ -366,6 +413,9 @@ it("provider: should not re-enable delay while switching between tooltips", asyn
 	pointerEnter(trigger0El);
 	await expectExists(page.getByTestId("content-0"));
 	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
+	pointerEnter(trigger0El);
+	await tick();
+	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
 
 	pointerEnter(trigger1El);
 	await expectExists(page.getByTestId("content-1"));
@@ -397,6 +447,17 @@ it("singleton: should open with either trigger and update payload", async () => 
 	await expect.element(page.getByTestId("payload")).toMatchTextContent("Italic");
 	await expect.element(page.getByTestId("trigger-binding")).toMatchTextContent("trigger-2");
 
+	await t.outside.hover();
+	await expectNotExists(page.getByTestId("content"));
+});
+
+it("singleton: should close on pointer leave after hover moves away from the focused trigger", async () => {
+	const t = await setupSingleton();
+	await userEvent.tab();
+	await expect.element(page.getByTestId("payload")).toMatchTextContent("Bold");
+
+	await t.trigger2.hover();
+	await expect.element(page.getByTestId("payload")).toMatchTextContent("Italic");
 	await t.outside.hover();
 	await expectNotExists(page.getByTestId("content"));
 });
@@ -1011,4 +1072,84 @@ it("prevented shadow trigger pointerdown retains its captured path", async () =>
 		await unmount(component);
 		host.remove();
 	}
+});
+
+it("should not read trigger props when the trigger ref detaches during teardown", async () => {
+	const errors: unknown[] = [];
+	const onError = (e: ErrorEvent) => errors.push(e.error);
+	window.addEventListener("error", onError);
+	try {
+		await render(TooltipTriggerTeardownTest);
+		await expectExists(page.getByTestId("trigger"));
+		await page.getByTestId("remove").click();
+		await expectNotExists(page.getByTestId("trigger"));
+		expect(errors).toEqual([]);
+	} finally {
+		window.removeEventListener("error", onError);
+	}
+});
+
+async function expectContentAnchoredToTrigger() {
+	await expectExists(page.getByTestId("content"));
+	await expect
+		.poll(() => {
+			const trigger = page.getByTestId("trigger").element().getBoundingClientRect();
+			const content = page.getByTestId("content").element().getBoundingClientRect();
+			return Math.round(content.top - trigger.bottom);
+		})
+		.toBe(8);
+}
+
+it("should re-register the trigger when its element detaches and re-attaches while mounted", async () => {
+	await render(TooltipTriggerDetachTest);
+	await page.getByTestId("toggle").click();
+	await expectNotExists(page.getByTestId("trigger"));
+	await page.getByTestId("toggle").click();
+	await expectExists(page.getByTestId("trigger"));
+
+	await page.getByTestId("open-a").click();
+	await expect.element(page.getByTestId("open-binding")).toHaveTextContent("true");
+	await expect.element(page.getByTestId("trigger-binding")).toHaveTextContent("trigger-a");
+	await expect.element(page.getByTestId("payload")).toHaveTextContent("A");
+	await expectContentAnchoredToTrigger();
+});
+
+it("should register id and payload changes made while the trigger element is detached", async () => {
+	await render(TooltipTriggerDetachTest);
+	await page.getByTestId("toggle").click();
+	await expectNotExists(page.getByTestId("trigger"));
+	await page.getByTestId("rename").click();
+
+	await page.getByTestId("open-b").click();
+	await expect.element(page.getByTestId("open-binding")).toHaveTextContent("true");
+	await expect.element(page.getByTestId("trigger-binding")).toHaveTextContent("trigger-b");
+	await expect.element(page.getByTestId("payload")).toHaveTextContent("B");
+
+	// the old id is gone from the registry
+	await page.getByTestId("close").click();
+	await expect.element(page.getByTestId("open-binding")).toHaveTextContent("false");
+	await page.getByTestId("open-a").click();
+	await expect.element(page.getByTestId("open-binding")).toHaveTextContent("false");
+
+	await page.getByTestId("toggle").click();
+	await expectExists(page.getByTestId("trigger"));
+	await page.getByTestId("open-b").click();
+	await expect.element(page.getByTestId("trigger-binding")).toHaveTextContent("trigger-b");
+	await expectContentAnchoredToTrigger();
+});
+
+it("tether: should keep the active payload current while other triggers mount and unmount", async () => {
+	const { component } = await render(TooltipTetherRegistryTest);
+	const content = page.getByTestId("tether-content");
+	component.open();
+	await expect.element(content).toHaveTextContent("first");
+
+	component.setLabel("second");
+	await expect.element(content).toHaveTextContent("second");
+
+	component.setOthers(200);
+	await expect.element(page.getByText("other 199")).toBeInTheDocument();
+	component.setOthers(0);
+	await expectNotExists(page.getByText("other 0"));
+	await expect.element(content).toHaveTextContent("second");
 });

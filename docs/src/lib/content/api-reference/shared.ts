@@ -33,8 +33,8 @@ import {
 } from "./extended-types/floating/index.js";
 import { PortalToProp } from "./extended-types/portal/index.js";
 
-import type { PropSchema, PropTypeComplex } from "$lib/content/types.js";
-import * as C from "$lib/content/constants.js";
+import type { PropSchema, PropTypeComplex } from "#lib/content/types.js";
+import * as C from "#lib/content/constants.js";
 import {
 	defineBooleanProp,
 	defineComponentPropSchema,
@@ -72,6 +72,7 @@ type ElementKind =
 	| "HTMLHeadingElement"
 	| "HTMLImageElement"
 	| "HTMLInputElement"
+	| "HTMLTextAreaElement"
 	| "HTMLUListElement"
 	| "HTMLLiElement"
 	| "HTMLNavElement"
@@ -268,6 +269,12 @@ export const floatingCustomAnchorProp = defineUnionProp({
 export const preventScrollProp = defineBooleanProp({
 	description:
 		"When `true`, prevents the body from scrolling when the content is open. This is useful when you want to use the content as a modal.",
+	default: true,
+});
+
+export const preventBodyPointerEventsProp = defineBooleanProp({
+	description:
+		"When `true`, sets `pointer-events: none` on the `<body>` while the dialog is open. Set to `false` to let a rendered overlay block pointer interaction with the page instead, which avoids restyling every element on large pages each time the dialog opens and closes. Without an overlay, the body is still blocked. When `false`, elements stacked above the overlay that aren't part of the dialog (such as toasts) receive pointer events.",
 	default: true,
 });
 

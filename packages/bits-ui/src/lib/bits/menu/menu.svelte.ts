@@ -21,8 +21,8 @@ import {
 	getCheckedState,
 	isMouseEvent,
 } from "./utils.js";
-import { focusFirst } from "$lib/internal/focus.js";
-import { CustomEventDispatcher, isEventTargetWithin } from "$lib/internal/events.js";
+import { focusFirst } from "#lib/internal/focus.js";
+import { CustomEventDispatcher, isEventTargetWithin } from "#lib/internal/events.js";
 import type {
 	AnyFn,
 	BitsFocusEvent,
@@ -32,14 +32,14 @@ import type {
 	OnChangeFn,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
+} from "#lib/internal/types.js";
 import {
 	isDisabledElement,
 	isElement,
 	isElementOrSVGElement,
 	isHTMLElement,
-} from "$lib/internal/is.js";
-import { kbd } from "$lib/internal/kbd.js";
+} from "#lib/internal/is.js";
+import { kbd } from "#lib/internal/kbd.js";
 import {
 	createBitsAttrs,
 	getAriaChecked,
@@ -47,16 +47,17 @@ import {
 	getDataOpenClosed,
 	boolToEmptyStrOrUndef,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
-import type { Direction } from "$lib/shared/index.js";
-import { IsUsingKeyboard } from "$lib/bits/utilities/is-using-keyboard/is-using-keyboard.svelte.js";
-import { getTabbableFrom } from "$lib/internal/tabbable.js";
+} from "#lib/internal/attrs.js";
+import type { Direction } from "#lib/shared/index.js";
+import { IsUsingKeyboard } from "#lib/bits/utilities/is-using-keyboard/is-using-keyboard.svelte.js";
+import { getTabbableFrom } from "#lib/internal/tabbable.js";
 import { isTabbable } from "tabbable";
 import type { KeyboardEventHandler, PointerEventHandler, MouseEventHandler } from "svelte/elements";
-import { DOMTypeahead } from "$lib/internal/dom-typeahead.svelte.js";
-import { RovingFocusGroup } from "$lib/internal/roving-focus-group.js";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
-import { arraysAreEqual } from "$lib/internal/arrays.js";
+import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
+import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
+import { arraysAreEqual } from "#lib/internal/arrays.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 import { CONTEXT_MENU_TRIGGER_ATTR } from "./context-menu-attributes.js";
 
@@ -879,6 +880,30 @@ export class MenuMenuState {
 					this.opts.open.current = false;
 				}
 			);
+		} else {
+			const menuItemSelector =
+				'[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+			registerBitAgent(this, {
+				component: this.root.opts.variant.current,
+				getElements: () => [
+					this.triggerNode,
+					...(this.opts.open.current ? [this.contentNode] : []),
+				],
+				getState: () => ({ open: this.opts.open.current }),
+				pressTarget: {
+					getContainer: () => this.contentNode,
+					selector: menuItemSelector,
+					exposeButtons: true,
+					open: () => this.onOpen(),
+				},
+				actions: {
+					setOpen: (open: unknown) => {
+						this.opts.open.current = Boolean(open);
+					},
+					open: () => this.onOpen(),
+					close: () => this.onClose(),
+				},
+			});
 		}
 	}
 
@@ -969,6 +994,8 @@ export class MenuContentState {
 		this.#handleTypeaheadSearch = new DOMTypeahead({
 			getActiveElement: () => this.domContext.getActiveElement(),
 			getWindow: () => this.domContext.getWindow(),
+			getItemText: (item) =>
+				item.getAttribute("data-text-value")?.trim() || (item.textContent?.trim() ?? ""),
 		}).handleTypeaheadSearch;
 		this.rovingFocusGroup = new RovingFocusGroup({
 			rootNode: boxWith(() => this.parentMenu.contentNode),
@@ -1225,6 +1252,7 @@ interface MenuItemSharedStateOpts
 		WithRefOpts,
 		ReadableBoxedValues<{
 			disabled: boolean;
+			textValue: string | undefined;
 		}> {}
 
 class MenuItemSharedState {
@@ -1287,6 +1315,7 @@ class MenuItemSharedState {
 				"aria-disabled": boolToStr(this.opts.disabled.current),
 				"data-disabled": boolToEmptyStrOrUndef(this.opts.disabled.current),
 				"data-highlighted": this.#isFocused ? "" : undefined,
+				"data-text-value": this.opts.textValue.current,
 				[this.content.parentMenu.root.getBitsAttr("item")]: "",
 				//
 				onpointermove: this.onpointermove,

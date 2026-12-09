@@ -2,8 +2,8 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import type { DatePickerCalendarProps } from "../types.js";
 	import { DatePickerRootContext } from "../date-picker.svelte.js";
-	import { CalendarRootState } from "$lib/bits/calendar/calendar.svelte.js";
-	import { createId } from "$lib/internal/create-id.js";
+	import { CalendarRootState } from "#lib/bits/calendar/calendar.svelte.js";
+	import { createId } from "#lib/internal/create-id.js";
 
 	const uid = $props.id();
 
@@ -24,6 +24,7 @@
 			(v) => (ref = v)
 		),
 		calendarLabel: datePickerRootState.opts.calendarLabel,
+		headingLevel: datePickerRootState.opts.headingLevel,
 		fixedWeeks: datePickerRootState.opts.fixedWeeks,
 		isDateDisabled: datePickerRootState.opts.isDateDisabled,
 		isDateUnavailable: datePickerRootState.opts.isDateUnavailable,

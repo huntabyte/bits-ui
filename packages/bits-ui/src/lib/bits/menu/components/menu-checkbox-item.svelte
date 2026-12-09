@@ -3,8 +3,8 @@
 	import { untrack } from "svelte";
 	import type { MenuCheckboxItemProps } from "../types.js";
 	import { MenuCheckboxGroupContext, MenuCheckboxItemState } from "../menu.svelte.js";
-	import { createId } from "$lib/internal/create-id.js";
-	import { noop } from "$lib/internal/noop.js";
+	import { createId } from "#lib/internal/create-id.js";
+	import { noop } from "#lib/internal/noop.js";
 	import { watch } from "runed";
 
 	const uid = $props.id();
@@ -17,6 +17,7 @@
 		id = createId(uid),
 		onCheckedChange = noop,
 		disabled = false,
+		textValue,
 		onSelect = noop,
 		closeOnSelect = true,
 		indeterminate = $bindable(false),
@@ -63,6 +64,7 @@
 			),
 			id: boxWith(() => id),
 			disabled: boxWith(() => disabled),
+			textValue: boxWith(() => textValue),
 			onSelect: boxWith(() => handleSelect),
 			ref: boxWith(
 				() => ref,

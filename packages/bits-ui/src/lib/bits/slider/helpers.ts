@@ -1,4 +1,4 @@
-import type { StyleProperties } from "$lib/shared/index.js";
+import type { StyleProperties } from "#lib/shared/index.js";
 
 export function getRangeStyles(direction: "lr" | "rl" | "tb" | "bt", min: number, max: number) {
 	const styles: StyleProperties = {
@@ -168,6 +168,37 @@ function roundToPrecision(num: number, precision: number): number {
 }
 
 /**
+ * Returns the steps `min + i * step` up to `max` when `step`, `min`, and `max` are short
+ * decimals, or `undefined` for any other input. Each number is read as the decimal JavaScript
+ * prints for it and scaled to an integer by the most decimal places among the three. With at
+ * most 22 places, 10^places is an exact double, and with each integer below 10^15 (so at most
+ * 15 significant digits), every sum below is an exact integer. Each step is then the double
+ * closest to the decimal `min + i * step`.
+ */
+function getExactSteps(step: number, min: number, max: number): number[] | undefined {
+	// digits and decimal places: `1.25` is ["125", 2] and `1.5e-7` is ["15", 8]
+	const decimals = [step, min, max].map((num) => {
+		const [mantissa, exponent = "0"] = num.toString().split("e");
+		const [int, fraction = ""] = mantissa!.split(".");
+		return [int! + fraction, fraction.length - Number(exponent)] as const;
+	});
+	const places = Math.max(0, ...decimals.map(([, p]) => p));
+	const [intStep, intMin, intMax] = decimals.map(([digits, p]) =>
+		Number(`${digits}e${places - p}`)
+	) as [number, number, number];
+	if (places > 22 || Math.max(intStep, Math.abs(intMin), Math.abs(intMax)) >= 1e15) {
+		return undefined;
+	}
+
+	const factor = Number(`1e${places}`);
+	const steps: number[] = [];
+	for (let value = intMin; value <= intMax; value += intStep) {
+		steps.push(value / factor);
+	}
+	return steps;
+}
+
+/**
  * Normalizes step to always be a sorted array of valid values within min/max range
  */
 export function normalizeSteps(step: number | number[], min: number, max: number): number[] {
@@ -179,6 +210,9 @@ export function normalizeSteps(step: number | number[], min: number, max: number
 				`Slider requires finite \`min\` and \`max\` values and a finite \`step\` greater than 0. Received min=${min}, max=${max}, step=${step}.`
 			);
 		}
+		const exactSteps = getExactSteps(step, min, max);
+		if (exactSteps) return exactSteps;
+
 		// generate regular steps - match original behavior exactly
 		const difference = max - min;
 		let count = Math.ceil(difference / step);

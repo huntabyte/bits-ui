@@ -12,7 +12,7 @@ import {
 	boxWith,
 } from "svelte-toolbelt";
 import { on } from "svelte/events";
-import { backward, forward, next, prev } from "$lib/internal/arrays.js";
+import { backward, forward, next, prev } from "#lib/internal/arrays.js";
 import {
 	boolToStr,
 	boolToStrTrueOrUndef,
@@ -20,9 +20,9 @@ import {
 	getDataOpenClosed,
 	boolToTrueOrUndef,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
-import { kbd } from "$lib/internal/kbd.js";
-import { isEventTargetWithin } from "$lib/internal/events.js";
+} from "#lib/internal/attrs.js";
+import { kbd } from "#lib/internal/kbd.js";
+import { isEventTargetWithin } from "#lib/internal/events.js";
 import type {
 	BitsEvent,
 	BitsFocusEvent,
@@ -32,14 +32,15 @@ import type {
 	OnChangeFn,
 	WithRefOpts,
 	RefAttachment,
-} from "$lib/internal/types.js";
-import { noop } from "$lib/internal/noop.js";
-import { isDisabledElement, isIOS } from "$lib/internal/is.js";
-import { createBitsAttrs } from "$lib/internal/attrs.js";
-import { getFloatingContentCSSVars } from "$lib/internal/floating-svelte/floating-utils.svelte.js";
-import { DataTypeahead } from "$lib/internal/data-typeahead.svelte.js";
-import { DOMTypeahead } from "$lib/internal/dom-typeahead.svelte.js";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
+} from "#lib/internal/types.js";
+import { noop } from "#lib/internal/noop.js";
+import { isDisabledElement, isIOS } from "#lib/internal/is.js";
+import { createBitsAttrs } from "#lib/internal/attrs.js";
+import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
+import { DataTypeahead } from "#lib/internal/data-typeahead.svelte.js";
+import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
+import { registerBitAgent, type BitAgentItem } from "#lib/internal/agent-hook.js";
 import { DEV } from "esm-env";
 import type { SelectValueSnippetProps } from "./types.js";
 
@@ -114,6 +115,7 @@ abstract class SelectBaseRootState {
 	 * mounted item nodes. Used so `<Select.Value>` keeps labels after the menu closes.
 	 */
 	readonly selectedLabelsByValue = new SvelteMap<string, string>();
+	readonly cachedDomLabels = new Map<string, string>();
 	highlightedNode = $state<HTMLElement | null>(null);
 	// DOM attributes are not reactive, so snapshot metadata when elements are reused.
 	highlightedItem = $state<{ value: string | null; label: string | null } | null>(null);
@@ -200,8 +202,20 @@ abstract class SelectBaseRootState {
 	}
 
 	scrollHighlightedNodeIntoView(node: HTMLElement) {
-		if (!this.viewportNode || !this.contentIsPositioned) return;
-		node.scrollIntoView({ block: this.opts.scrollAlignment.current });
+		const viewport = this.viewportNode;
+		if (!viewport || !this.contentIsPositioned) return;
+		// scroll the viewport only: `scrollIntoView` also scrolls the page and every other
+		// scrollable ancestor
+		const nodeRect = node.getBoundingClientRect();
+		const viewportRect = viewport.getBoundingClientRect();
+		if (this.opts.scrollAlignment.current === "center") {
+			viewport.scrollTop +=
+				nodeRect.top + nodeRect.height / 2 - (viewportRect.top + viewportRect.height / 2);
+		} else if (nodeRect.top < viewportRect.top) {
+			viewport.scrollTop -= viewportRect.top - nodeRect.top;
+		} else if (nodeRect.bottom > viewportRect.bottom) {
+			viewport.scrollTop += nodeRect.bottom - viewportRect.bottom;
+		}
 	}
 
 	getCandidateNodes(): HTMLElement[] {
@@ -318,6 +332,57 @@ abstract class SelectBaseRootState {
 			this.setHighlightedNode(candidates[0] ?? null, true);
 		}
 	}
+
+	syncAgentInputNode(value: string) {
+		if (!this.isCombobox) return;
+		if (this.inputNode instanceof HTMLInputElement) {
+			if (this.inputNode.value !== value) {
+				this.inputNode.value = value;
+			}
+			this.inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+	}
+
+	getAgentItems(): BitAgentItem[] {
+		const domNodes = this.contentNode
+			? Array.from(
+					this.contentNode.querySelectorAll<HTMLElement>(`[${this.getBitsAttr("item")}]`)
+				)
+			: [];
+		const domByValue = new Map<string, HTMLElement>();
+		for (const el of domNodes) {
+			const val = el.getAttribute("data-value") ?? "";
+			domByValue.set(val, el);
+			const lbl =
+				el.getAttribute("data-label")?.trim() ||
+				el.textContent?.replace(/\s+/g, " ").trim() ||
+				val;
+			if (val !== "" && lbl) {
+				this.cachedDomLabels.set(val, lbl);
+			}
+		}
+
+		if (this.opts.items.current.length > 0) {
+			return this.opts.items.current.map((item) => ({
+				value: item.value,
+				label: item.label || item.value,
+				...(item.disabled ? { disabled: true } : {}),
+				element: domByValue.get(item.value) ?? null,
+			}));
+		}
+
+		if (!domNodes.length) return [];
+		return domNodes.map((el) => {
+			const val = el.getAttribute("data-value") ?? "";
+			const explicit = el.getAttribute("data-label")?.trim();
+			return {
+				value: val,
+				...(explicit ? { label: explicit } : {}),
+				...(el.hasAttribute("data-disabled") ? { disabled: true } : {}),
+				element: el,
+			};
+		});
+	}
 }
 
 interface SelectSingleRootStateOpts
@@ -374,6 +439,61 @@ export class SelectSingleRootState extends SelectBaseRootState {
 				this.pruneSelectedLabels(value === "" ? [] : [value]);
 			}
 		);
+
+		registerBitAgent(this, {
+			component: this.isCombobox ? "combobox" : "select",
+			closed: true,
+			getElements: () => [
+				...(this.isCombobox ? [this.inputNode, this.triggerNode] : [this.triggerNode]),
+				...(this.opts.open.current ? [this.contentNode] : []),
+			],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				open: this.opts.open.current,
+				value: this.opts.value.current,
+				...(this.isCombobox ? { query: this.opts.inputValue.current } : {}),
+				...(this.opts.required.current ? { required: true } : {}),
+			}),
+			getItems: () => this.getAgentItems(),
+			actions: {
+				setOpen: (open: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.setOpen(Boolean(open));
+				},
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const next = val == null ? "" : String(val);
+					this.opts.value.current = next;
+					if (next !== "") {
+						const item = this.getAgentItems().find((i) => i.value === next);
+						const label = item?.label ?? this.cachedDomLabels.get(next) ?? next;
+						this.setSelectedLabel(next, label);
+						this.opts.inputValue.current = label;
+						this.syncAgentInputNode(label);
+					} else {
+						this.opts.inputValue.current = "";
+						this.syncAgentInputNode("");
+					}
+				},
+				clear: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.value.current = "";
+					this.opts.inputValue.current = "";
+					this.syncAgentInputNode("");
+				},
+				...(this.isCombobox
+					? {
+							setQuery: (q: unknown) => {
+								if (this.opts.disabled.current) return;
+								const next = q == null ? "" : String(q);
+								this.opts.inputValue.current = next;
+								this.touchedInput = true;
+								this.syncAgentInputNode(next);
+							},
+						}
+					: {}),
+			},
+		});
 	}
 
 	includesItem(itemValue: string) {
@@ -459,6 +579,62 @@ class SelectMultipleRootState extends SelectBaseRootState {
 				this.pruneSelectedLabels(value);
 			}
 		);
+
+		registerBitAgent(this, {
+			component: this.isCombobox ? "combobox" : "select",
+			closed: true,
+			getElements: () => [
+				...(this.isCombobox ? [this.inputNode, this.triggerNode] : [this.triggerNode]),
+				...(this.opts.open.current ? [this.contentNode] : []),
+			],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				open: this.opts.open.current,
+				value: [...this.opts.value.current],
+				multiple: true,
+				...(this.isCombobox ? { query: this.opts.inputValue.current } : {}),
+				...(this.opts.required.current ? { required: true } : {}),
+			}),
+			getItems: () => this.getAgentItems(),
+			actions: {
+				setOpen: (open: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.setOpen(Boolean(open));
+				},
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const next = Array.isArray(val)
+						? val.map(String)
+						: val == null || val === ""
+							? []
+							: [String(val)];
+					this.opts.value.current = next;
+					const items = this.getAgentItems();
+					for (const v of next) {
+						const item = items.find((i) => i.value === v);
+						const label = item?.label ?? this.cachedDomLabels.get(v);
+						if (label) this.setSelectedLabel(v, label);
+					}
+				},
+				clear: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.value.current = [];
+					this.opts.inputValue.current = "";
+					this.syncAgentInputNode("");
+				},
+				...(this.isCombobox
+					? {
+							setQuery: (q: unknown) => {
+								if (this.opts.disabled.current) return;
+								const next = q == null ? "" : String(q);
+								this.opts.inputValue.current = next;
+								this.touchedInput = true;
+								this.syncAgentInputNode(next);
+							},
+						}
+					: {}),
+			},
+		});
 	}
 
 	includesItem(itemValue: string) {
@@ -821,6 +997,7 @@ export class SelectInputState {
 				"aria-activedescendant": this.root.highlightedId,
 				"aria-autocomplete": "list",
 				"aria-expanded": boolToStr(this.root.opts.open.current),
+				"aria-controls": this.root.contentNode?.id || undefined,
 				"data-state": getDataOpenClosed(this.root.opts.open.current),
 				"data-disabled": boolToEmptyStrOrUndef(this.root.opts.disabled.current),
 				onkeydown: this.onkeydown,
@@ -1413,6 +1590,7 @@ export class SelectItemState {
 	readonly #isHighlightedAndEnabled = $derived.by(() => this.isHighlighted && !this.isDisabled);
 	readonly prevHighlighted = new Previous(() => this.isHighlighted);
 	mounted = $state(false);
+	#removeTouchClickListener: (() => void) | undefined;
 
 	constructor(opts: SelectItemStateOpts, root: SelectRoot) {
 		this.opts = opts;
@@ -1498,6 +1676,9 @@ export class SelectItemState {
 	 * multiple clicks.
 	 */
 	onpointerup(e: BitsPointerEvent) {
+		// not every touch `pointerup` is followed by a click (a finger that moves on a
+		// `touch-action: none` item isn't), which leaves the earlier listener armed
+		this.#removeTouchClickListener?.();
 		if (e.defaultPrevented || !this.opts.ref.current) return;
 		const press = this.root.pressedItem;
 		this.root.pressedItem = null;
@@ -1517,7 +1698,7 @@ export class SelectItemState {
 		 * otherwise a click event will fire on the element _behind_ the item.
 		 */
 		if (e.pointerType === "touch" && !isIOS) {
-			on(
+			this.#removeTouchClickListener = on(
 				this.opts.ref.current,
 				"click",
 				() => {

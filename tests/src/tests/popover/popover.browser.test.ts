@@ -20,6 +20,7 @@ import PopoverHoverTest, { type PopoverHoverTestProps } from "./popover-hover-te
 import PopoverHiddenTriggerTabsTest from "./popover-hidden-trigger-tabs-test.svelte";
 import PopoverScrollJitterTest from "./popover-scroll-jitter-test.svelte";
 import PopoverHideWhenDetachedTest from "./popover-hide-when-detached-test.svelte";
+import PopoverEditorToolbarTest from "./popover-editor-toolbar-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -100,6 +101,23 @@ it("should apply custom style prop to content (static)", async () => {
 	await expectExists(t.getContent());
 	const contentEl = t.getContent().element() as HTMLElement;
 	expect(contentEl.style.backgroundColor).toBe("rgb(0, 255, 0)");
+});
+
+it("should set role=dialog on content to match the trigger's aria-haspopup", async () => {
+	const t = await open();
+	await expect.element(t.trigger).toHaveAttribute("aria-haspopup", "dialog");
+	await expect.element(t.content).toHaveAttribute("role", "dialog");
+});
+
+it("should set role=dialog on content (static)", async () => {
+	const t = await setup({}, PopoverForceMountTest);
+	await expectExists(t.getContent());
+	await expect.element(t.getContent()).toHaveAttribute("role", "dialog");
+});
+
+it("should allow overriding the content role", async () => {
+	const t = await open({ contentProps: { role: "region" } });
+	await expect.element(t.content).toHaveAttribute("role", "region");
 });
 
 it("should have bits data attrs for overlay", async () => {
@@ -501,6 +519,14 @@ it("should pass open snippet prop to overlay children", async () => {
 
 	await page.getByTestId("trigger").click();
 	await expect.element(overlayChild).toHaveAttribute("data-open", "true");
+});
+
+it("should keep focus on an external editor when the trigger prevents mousedown focus", async () => {
+	await render(PopoverEditorToolbarTest);
+	(page.getByTestId("editor").element() as HTMLElement).focus();
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+	await expect.element(page.getByTestId("editor")).toHaveFocus();
 });
 
 describe("openOnHover", () => {
@@ -1278,6 +1304,19 @@ it("should hide the content when the trigger is scrolled out of a nested scroll 
 
 	await expect.element(content).not.toBeVisible();
 	scroller.scrollTop = 0;
+	await expect.element(content).toBeVisible();
+});
+
+it("should not stack `collisionPadding` on the trigger's scroll container when checking `hideWhenDetached`", async () => {
+	// the scroller starts 200px down; a 230px top padding clears the viewport edge but
+	// would fully cover the trigger if it were added to the scroller's top edge instead
+	await render(PopoverHideWhenDetachedTest, { collisionPadding: { top: 230 } });
+	const content = page.getByTestId("content");
+	const trigger = page.getByTestId("trigger").element() as HTMLElement;
+	expect(trigger.getBoundingClientRect().bottom).toBeGreaterThan(230);
+	await expect.element(content).toBeVisible();
+	// let the position update land before asserting it didn't hide the content
+	await new Promise((r) => setTimeout(r, 100));
 	await expect.element(content).toBeVisible();
 });
 

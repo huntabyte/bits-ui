@@ -12,16 +12,17 @@ import {
 	getDataOpenClosed,
 	boolToEmptyStrOrUndef,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
+} from "#lib/internal/attrs.js";
 import type {
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	OnChangeFn,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
-import { kbd } from "$lib/internal/kbd.js";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
+} from "#lib/internal/types.js";
+import { kbd } from "#lib/internal/kbd.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 type DialogVariant = "alert-dialog" | "dialog";
 
@@ -33,7 +34,8 @@ const dialogAttrs = createBitsAttrs({
 const DialogRootContext = new Context<DialogRootState>("Dialog.Root | AlertDialog.Root");
 
 interface DialogRootStateOpts
-	extends WritableBoxedValues<{
+	extends
+		WritableBoxedValues<{
 			open: boolean;
 		}>,
 		ReadableBoxedValues<{
@@ -103,6 +105,36 @@ export class DialogRootState {
 				this.parent?.decrementNested();
 			}
 		});
+
+		registerBitAgent(this, {
+			component: this.opts.variant.current,
+			getElements: () => [
+				...(this.opts.open.current && this.contentNode ? [this.contentNode] : []),
+				this.triggerNode,
+			],
+			getState: () => ({ open: this.opts.open.current }),
+			getText: () => {
+				if (!this.opts.open.current || !this.contentNode) return [];
+				const doc = this.contentNode.ownerDocument;
+				return [
+					this.titleId ? doc.getElementById(this.titleId) : null,
+					this.descriptionNode,
+				];
+			},
+			pressTarget: {
+				getContainer: () => this.contentNode,
+				exposeButtons: true,
+				open: () => this.handleOpen(),
+			},
+			actions: {
+				setOpen: (open: unknown) => {
+					if (open) this.handleOpen();
+					else this.handleClose();
+				},
+				open: () => this.handleOpen(),
+				close: () => this.handleClose(),
+			},
+		});
 	}
 
 	handleOpen() {
@@ -163,6 +195,10 @@ export class DialogTriggerState {
 	onclick(e: BitsMouseEvent) {
 		if (this.opts.disabled.current) return;
 		if (e.button > 0) return;
+		const doc = e.currentTarget.ownerDocument;
+		if (!doc.activeElement || doc.activeElement === doc.body) {
+			e.currentTarget.focus({ preventScroll: true });
+		}
 		this.root.handleOpen();
 	}
 
@@ -192,7 +228,8 @@ export class DialogTriggerState {
 }
 
 interface DialogCloseStateOpts
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		ReadableBoxedValues<{ variant: "action" | "cancel" | "close"; disabled: boolean }> {}
 
 export class DialogCloseState {
@@ -269,8 +306,7 @@ export class DialogActionState {
 }
 
 interface DialogTitleStateOpts
-	extends WithRefOpts,
-		ReadableBoxedValues<{ level: 1 | 2 | 3 | 4 | 5 | 6 }> {}
+	extends WithRefOpts, ReadableBoxedValues<{ level: 1 | 2 | 3 | 4 | 5 | 6 }> {}
 
 export class DialogTitleState {
 	static create(opts: DialogTitleStateOpts) {
@@ -442,8 +478,7 @@ export class DialogOverlayState {
 }
 
 interface AlertDialogCancelStateOpts
-	extends WithRefOpts,
-		ReadableBoxedValues<{ disabled: boolean }> {}
+	extends WithRefOpts, ReadableBoxedValues<{ disabled: boolean }> {}
 
 export class AlertDialogCancelState {
 	static create(opts: AlertDialogCancelStateOpts) {

@@ -258,6 +258,23 @@ it("should populate calendar date with keyboard", async () => {
 	await expect.element(t.end.value).toMatchTextContent("12:35:00");
 });
 
+it("should clear the start value when a start segment is cleared with backspace", async () => {
+	const t = await setup({
+		value: { start: new Time(12, 30), end: new Time(17, 30) },
+		hourCycle: 24,
+		startProps: { name: "start-hidden-input" },
+	});
+	await expect.element(t.start.getHiddenInput()).toHaveValue("12:30:00");
+
+	await t.start.getMinute().click();
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await userEvent.keyboard(kbd.BACKSPACE);
+
+	await expect.element(t.start.getMinute()).toMatchTextContent("––");
+	await expect.element(t.start.getHour()).toMatchTextContent("12");
+	await expect.element(t.start.getHiddenInput()).toHaveValue("");
+});
+
 // function extractTime(time: TimeValue): string {
 // 	if (time instanceof Time) {
 // 		return time.toString();
@@ -271,4 +288,19 @@ it("should fall back to the default placeholder when spread props are reassigned
 	await expect.element(page.getByTestId("root")).toHaveAttribute("data-updated");
 	await expect.element(page.getByTestId("start-hour")).toMatchTextContent("––");
 	await expect.element(page.getByTestId("end-minute")).toMatchTextContent("––");
+});
+
+it("should reset partially entered segments when the value is reset externally", async () => {
+	const { start, end } = await setup({ hourCycle: 24 });
+
+	await start.getHour().click();
+	await userEvent.keyboard("12");
+	await end.getHour().click();
+	await userEvent.keyboard("08");
+	await expect.element(start.getHour()).toHaveTextContent("12");
+	await expect.element(end.getHour()).toHaveTextContent("08");
+
+	await page.getByTestId("reset").click();
+	await expect.element(start.getHour()).toHaveTextContent("––");
+	await expect.element(end.getHour()).toHaveTextContent("––");
 });

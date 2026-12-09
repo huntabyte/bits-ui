@@ -3,12 +3,12 @@
 	import type { MenuSubContentProps } from "../types.js";
 	import { MenuOpenEvent, MenuContentState } from "../menu.svelte.js";
 	import { SUB_CLOSE_KEYS } from "../utils.js";
-	import { createId } from "$lib/internal/create-id.js";
-	import PopperLayer from "$lib/bits/utilities/popper-layer/popper-layer.svelte";
-	import { noop } from "$lib/internal/noop.js";
-	import { isHTMLElement } from "$lib/internal/is.js";
-	import { getFloatingContentCSSVars } from "$lib/internal/floating-svelte/floating-utils.svelte.js";
-	import PopperLayerForceMount from "$lib/bits/utilities/popper-layer/popper-layer-force-mount.svelte";
+	import { createId } from "#lib/internal/create-id.js";
+	import PopperLayer from "#lib/bits/utilities/popper-layer/popper-layer.svelte";
+	import { noop } from "#lib/internal/noop.js";
+	import { isHTMLElement } from "#lib/internal/is.js";
+	import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
+	import PopperLayerForceMount from "#lib/bits/utilities/popper-layer/popper-layer-force-mount.svelte";
 
 	const uid = $props.id();
 
@@ -26,7 +26,7 @@
 		onOpenAutoFocus: onOpenAutoFocusProp = noop,
 		onCloseAutoFocus: onCloseAutoFocusProp = noop,
 		onFocusOutside = noop,
-		side = "right",
+		side,
 		trapFocus = false,
 		style,
 		...restProps
@@ -57,10 +57,13 @@
 	}
 
 	const dataAttr = $derived(subContentState.parentMenu.root.getBitsAttr("sub-content"));
+	const resolvedSide = $derived(
+		side ?? (subContentState.parentMenu.root.opts.dir.current === "rtl" ? "left" : "right")
+	);
 
 	const mergedProps = $derived(
 		mergeProps(restProps, subContentState.props, {
-			side,
+			side: resolvedSide,
 			onkeydown,
 			[dataAttr]: "",
 		})

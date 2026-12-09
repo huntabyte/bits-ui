@@ -1,5 +1,107 @@
 # bits-ui
 
+## 2.24.0
+
+### Minor Changes
+
+- Add an `onToolCall` lifecycle hook (and `AgentToolCallEvent` type) to `createAgent()`, `composeAgents()`, and `registerTools()` in `bits-ui/experimental/agent`. It fires on `"start"`, `"end"`, and `"error"` for `snapshot`, `query`, and `act` calls with the invocation `source` (`"agent"` or `"webmcp"`) and an `abort()` callback, making it straightforward to render an active-control indicator and "Stop" button whenever an agent is driving the page. ([#2322](https://github.com/huntabyte/bits-ui/pull/2322))
+
+## 2.23.0
+
+### Minor Changes
+
+- feat(Calendar, DatePicker): add `headingLevel` to set the `aria-level` of the hidden calendar heading ([#2318](https://github.com/huntabyte/bits-ui/pull/2318))
+
+- feat: add experimental `bits-ui/experimental/agent` subpath export (`createAgent`, `composeAgents`, `registerTools`, `registerAgentControl`, `isWebMCPSupported`, `agentTools`) so AI agents and WebMCP browsers can inspect and drive Bits UI components directly through component state with fail-closed `allow` gates, `data-agent-*` attributes, and per-instance customization options. ([#2320](https://github.com/huntabyte/bits-ui/pull/2320))
+
+- feat: add `Input` and `Textarea` primitives so form fields can register directly with the agent bridge through Svelte reactive state (working even when `includeNative: false`, such as when colocating with UI SDK) while sharing Bits UI's `data-filled`, `data-disabled`, `data-readonly`, `data-required`, `ref`, and `child` snippet conventions. Plain native `<input>` and `<textarea>` elements continue to work automatically when `includeNative: true` (the default). ([#2320](https://github.com/huntabyte/bits-ui/pull/2320))
+
+### Patch Changes
+
+- fix(Tooltip): close an open tooltip when `Tooltip.Root` or `Tooltip.Provider` becomes `disabled` ([#2315](https://github.com/huntabyte/bits-ui/pull/2315))
+
+## 2.22.0
+
+### Minor Changes
+
+- Add a `dir` prop to `BitsConfig` to configure the default reading direction for components that support it. ([#2288](https://github.com/huntabyte/bits-ui/pull/2288))
+
+### Patch Changes
+
+- fix(Dialog, Popover): restore focus to pointer-activated triggers in WebKit ([#2304](https://github.com/huntabyte/bits-ui/pull/2304))
+
+- fix(PinInput): cancel pending selection-sync timers on teardown ([#2309](https://github.com/huntabyte/bits-ui/pull/2309))
+
+- fix(Popover): set `role="dialog"` on `Popover.Content` to match the trigger's `aria-haspopup="dialog"` (overridable via the `role` prop) ([#2300](https://github.com/huntabyte/bits-ui/pull/2300))
+
+- Default DropdownMenu, ContextMenu, and Menubar submenus to the left in RTL, using the menu root's resolved direction. Explicit physical sides still take precedence. ([#2306](https://github.com/huntabyte/bits-ui/pull/2306))
+
+- fix: generate deterministic SSR ids instead of a process-wide counter (NavigationMenu, ScrollArea, Combobox, ContextMenu, Calendar, DateRangePicker, floating arrows/content) ([#2312](https://github.com/huntabyte/bits-ui/pull/2312))
+
+- fix(Tooltip): preserve delayed-open state on repeated pointer entry ([#2305](https://github.com/huntabyte/bits-ui/pull/2305))
+
+## 2.21.0
+
+### Minor Changes
+
+- feat(Dialog/AlertDialog): add `preventBodyPointerEvents` to `Content`. Set it to `false` to let a rendered overlay block the page instead of setting `pointer-events: none` on `<body>`, which restyles every element on large pages ([#2282](https://github.com/huntabyte/bits-ui/pull/2282))
+
+### Patch Changes
+
+- fix(Combobox): set `aria-controls` on `Combobox.Input` to the listbox while it is mounted ([#2293](https://github.com/huntabyte/bits-ui/pull/2293))
+
+- fix(Floating, DismissibleLayer): don't read `$derived` options from observers and document listeners while a parent's outro holds the layer inert ([#2295](https://github.com/huntabyte/bits-ui/pull/2295))
+
+- fix(LinkPreview): don't close a preview opened by focus when the pointer leaves the trigger ([#2284](https://github.com/huntabyte/bits-ui/pull/2284))
+
+- fix(Select, Combobox): select once when a touch press that ended without a click came before the tap ([#2296](https://github.com/huntabyte/bits-ui/pull/2296))
+
+- fix(Select, Combobox): scroll only the viewport, not the page, when highlighting an item ([#2298](https://github.com/huntabyte/bits-ui/pull/2298))
+
+- fix(TimeField, DateField): use the `ZonedDateTime` value's time zone, not the local one, when computing AM/PM ([#2290](https://github.com/huntabyte/bits-ui/pull/2290))
+
+- fix(Tooltip): don't close a tooltip opened by focus when the pointer leaves the trigger ([#2284](https://github.com/huntabyte/bits-ui/pull/2284))
+
+- perf(Tooltip): register and unregister tether triggers in O(1) instead of copying the registry on every write, so mounting many triggers on one tether is no longer quadratic ([#2282](https://github.com/huntabyte/bits-ui/pull/2282))
+
+## 2.20.6
+
+### Patch Changes
+
+- chore: update `svelte-toolbelt` and `tabbable` to their latest patch versions ([#2279](https://github.com/huntabyte/bits-ui/pull/2279))
+
+## 2.20.5
+
+### Patch Changes
+
+- fix: `hideWhenDetached` no longer hides content when `collisionPadding` overlaps the trigger's scroll container but the trigger is still visible in the viewport ([#2278](https://github.com/huntabyte/bits-ui/pull/2278))
+
+- fix: render (or start exiting) content when `open` changes in the same flush the component mounts in ([#2274](https://github.com/huntabyte/bits-ui/pull/2274))
+
+- fix(Tooltip): don't read trigger props when the trigger's ref detaches during teardown ([#2273](https://github.com/huntabyte/bits-ui/pull/2273))
+
+- fix: observe element resizes with the element's own window's `ResizeObserver`, so components rendered into another window (an iframe or Document Picture-in-Picture) measure correctly, and don't measure mid-render when a second subscriber attaches to an already-observed element ([#2276](https://github.com/huntabyte/bits-ui/pull/2276))
+
+- perf(ScrollArea): measure `type="auto"` overflow inside the resize observer report instead of the next animation frame, avoiding a forced synchronous layout ([#2272](https://github.com/huntabyte/bits-ui/pull/2272))
+
+- fix(Slider): don't recompute thumb and tick positions on resize when `trackPadding` is set or `thumbPositioning` is `"exact"`, since those paths never measure the DOM ([#2275](https://github.com/huntabyte/bits-ui/pull/2275))
+
+## 2.20.4
+
+### Patch Changes
+
+- fix: `hideWhenDetached` now respects the anchor's scroll containers when no `collisionBoundary` is set ([#2207](https://github.com/huntabyte/bits-ui/pull/2207))
+
+- fix(Menu): don't focus the content when the pointer leaves an item while the menu is closing, so focus moved elsewhere after a selection stays there ([#2271](https://github.com/huntabyte/bits-ui/pull/2271))
+
+- fix(PinInput): run `onComplete` untracked so a callback that reads and writes state no longer loops with `effect_update_depth_exceeded` ([#2267](https://github.com/huntabyte/bits-ui/pull/2267))
+
+- fix(Slider): measure the thumb scale once per update instead of once per step, and compute ticks only when a snippet reads them, so sliders with many steps stay fast (#1623) ([#2265](https://github.com/huntabyte/bits-ui/pull/2265))
+
+- Prevent selecting options when an open Select becomes disabled. Re-enabling the Select restores option interaction. ([#2266](https://github.com/huntabyte/bits-ui/pull/2266))
+
+- fix: preserve composed pointer paths for dismissible overlays in open shadow roots ([#2256](https://github.com/huntabyte/bits-ui/pull/2256))
+
 ## 2.20.3
 
 ### Patch Changes

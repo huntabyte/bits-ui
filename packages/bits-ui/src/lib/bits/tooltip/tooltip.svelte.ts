@@ -8,19 +8,19 @@ import {
 	boxWith,
 } from "svelte-toolbelt";
 import { on } from "svelte/events";
-import { isEventTargetWithin } from "$lib/internal/events.js";
+import { isEventTargetWithin } from "#lib/internal/events.js";
 import { Context, watch } from "runed";
-import { isElement, isFocusVisible } from "$lib/internal/is.js";
+import { isElement, isFocusVisible } from "#lib/internal/is.js";
 import {
 	createBitsAttrs,
 	boolToEmptyStrOrUndef,
 	getDataTransitionAttrs,
-} from "$lib/internal/attrs.js";
-import type { OnChangeFn, RefAttachment, WithRefOpts } from "$lib/internal/types.js";
+} from "#lib/internal/attrs.js";
+import type { OnChangeFn, RefAttachment, WithRefOpts } from "#lib/internal/types.js";
 import type { FocusEventHandler, MouseEventHandler, PointerEventHandler } from "svelte/elements";
-import { TimeoutFn } from "$lib/internal/timeout-fn.js";
-import { SafePolygon } from "$lib/internal/safe-polygon.svelte.js";
-import { PresenceManager } from "$lib/internal/presence-manager.svelte.js";
+import { TimeoutFn } from "#lib/internal/timeout-fn.js";
+import { SafePolygon } from "#lib/internal/safe-polygon.svelte.js";
+import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 
 export const tooltipAttrs = createBitsAttrs({
 	component: "tooltip",
@@ -37,38 +37,34 @@ type TooltipTriggerRecord = {
 };
 
 class TooltipTriggerRegistryState {
-	triggers = $state(new Map<string, TooltipTriggerRecord>());
+	// Mutated in place. Only the active trigger's record is read reactively, so registering,
+	// updating, or removing any other trigger is O(1) and invalidates nothing. Copying the map
+	// on every write made mounting n triggers on one tether O(n²).
+	triggers = new Map<string, TooltipTriggerRecord>();
+	#activeRecordVersion = $state(0);
 	activeTriggerId = $state<string | null>(null);
 	activeTriggerNode = $derived.by(() => {
+		void this.#activeRecordVersion;
 		const activeTriggerId = this.activeTriggerId;
 		if (activeTriggerId === null) return null;
 		return this.triggers.get(activeTriggerId)?.node ?? null;
 	});
 	activePayload = $derived.by(() => {
+		void this.#activeRecordVersion;
 		const activeTriggerId = this.activeTriggerId;
 		if (activeTriggerId === null) return null;
 		return this.triggers.get(activeTriggerId)?.payload ?? null;
 	});
 
 	register = (record: TooltipTriggerRecord) => {
-		const next = new Map(this.triggers);
-		next.set(record.id, record);
-		this.triggers = next;
-		this.#coerceActiveTrigger();
+		this.triggers.set(record.id, record);
+		if (record.id === this.activeTriggerId) this.#activeRecordVersion++;
 	};
 
-	update = (record: TooltipTriggerRecord) => {
-		const next = new Map(this.triggers);
-		next.set(record.id, record);
-		this.triggers = next;
-		this.#coerceActiveTrigger();
-	};
+	update = this.register;
 
 	unregister = (id: string) => {
-		if (!this.triggers.has(id)) return;
-		const next = new Map(this.triggers);
-		next.delete(id);
-		this.triggers = next;
+		if (!this.triggers.delete(id)) return;
 		if (this.activeTriggerId === id) {
 			this.activeTriggerId = null;
 		}
@@ -98,14 +94,6 @@ class TooltipTriggerRegistryState {
 		const firstEntry = this.triggers.entries().next();
 		if (firstEntry.done) return null;
 		return firstEntry.value[0];
-	};
-
-	#coerceActiveTrigger = () => {
-		const activeTriggerId = this.activeTriggerId;
-		if (activeTriggerId === null) return;
-		if (!this.triggers.has(activeTriggerId)) {
-			this.activeTriggerId = null;
-		}
 	};
 }
 
@@ -293,6 +281,8 @@ export class TooltipRootState {
 	contentNode = $state<HTMLElement | null>(null);
 	contentPresence: PresenceManager;
 	#wasOpenDelayed = $state(false);
+	/** Focus opened the tooltip, so the pointer leaving does not close it. */
+	openedViaFocus = $state(false);
 	#timerFn: TimeoutFn<() => void>;
 	readonly stateAttr = $derived.by(() => {
 		if (!this.opts.open.current) return "closed";
@@ -346,8 +336,18 @@ export class TooltipRootState {
 					this.ensureActiveTrigger();
 					this.provider.onOpen(this);
 				} else {
+					this.openedViaFocus = false;
 					this.provider.onClose(this);
 				}
+			},
+			{ lazy: true }
+		);
+
+		// a disabled trigger ignores blur and pointer leave, so close here
+		watch(
+			() => this.disabled,
+			(disabled) => {
+				if (disabled && this.opts.open.current) this.handleClose();
 			},
 			{ lazy: true }
 		);
@@ -403,12 +403,15 @@ export class TooltipRootState {
 	};
 
 	onTriggerEnter = (triggerId: string) => {
+		if (this.opts.open.current && this.isActiveTrigger(triggerId)) return;
+		// hovering another trigger moves the tooltip away from the focused one
+		if (!this.isActiveTrigger(triggerId)) this.openedViaFocus = false;
 		this.setActiveTrigger(triggerId);
 		this.#handleDelayedOpen();
 	};
 
 	onTriggerLeave = () => {
-		if (this.disableHoverableContent) {
+		if (this.disableHoverableContent && !this.openedViaFocus) {
 			this.handleClose();
 		} else {
 			this.#timerFn.stop();
@@ -516,7 +519,7 @@ export class TooltipTriggerState {
 	domContext: DOMContext;
 	#transitCheckTimeout: number | null = null;
 	#mounted = false;
-	#lastRegisteredId: string | null = null;
+	#lastRecord: TooltipTriggerRecord | null = null;
 
 	constructor(
 		opts: TooltipTriggerStateOpts,
@@ -527,7 +530,7 @@ export class TooltipTriggerState {
 		this.root = root;
 		this.tether = tether;
 		this.domContext = new DOMContext(opts.ref);
-		this.attachment = attachRef(this.opts.ref, (v) => this.#register(v));
+		this.attachment = attachRef(this.opts.ref, (v) => (v ? this.#register(v) : this.#detach()));
 
 		watch(
 			() => this.opts.id.current,
@@ -554,7 +557,7 @@ export class TooltipTriggerState {
 
 			return () => {
 				const root = this.#getRoot();
-				const id = this.#lastRegisteredId;
+				const id = this.#lastRecord?.id;
 				if (id) {
 					if (this.tether) {
 						this.tether.registry.unregister(id);
@@ -562,7 +565,7 @@ export class TooltipTriggerState {
 						root?.unregisterTrigger(id);
 					}
 				}
-				this.#lastRegisteredId = null;
+				this.#lastRecord = null;
 				this.#mounted = false;
 			};
 		});
@@ -579,25 +582,34 @@ export class TooltipTriggerState {
 
 	#register = (node: HTMLElement | null) => {
 		if (!this.#mounted) return;
-		const id = this.opts.id.current;
-		const payload = this.opts.payload.current;
-		const disabled = this.opts.disabled.current;
+		this.#write({
+			id: this.opts.id.current,
+			node,
+			payload: this.opts.payload.current,
+			disabled: this.opts.disabled.current,
+		});
+	};
 
-		if (this.#lastRegisteredId && this.#lastRegisteredId !== id) {
+	/**
+	 * The ref detached. Reuse the last record rather than reading props, which may run
+	 * consumer getters against torn-down state when the trigger itself is unmounting.
+	 */
+	#detach = () => {
+		if (!this.#mounted || !this.#lastRecord) return;
+		this.#write({ ...this.#lastRecord, node: null });
+	};
+
+	#write = (triggerRecord: TooltipTriggerRecord) => {
+		const { id, disabled } = triggerRecord;
+		const lastId = this.#lastRecord?.id;
+		if (lastId && lastId !== id) {
 			const root = this.#getRoot();
 			if (this.tether) {
-				this.tether.registry.unregister(this.#lastRegisteredId);
+				this.tether.registry.unregister(lastId);
 			} else {
-				root?.unregisterTrigger(this.#lastRegisteredId);
+				root?.unregisterTrigger(lastId);
 			}
 		}
-
-		const triggerRecord: TooltipTriggerRecord = {
-			id,
-			node,
-			payload,
-			disabled,
-		};
 
 		const root = this.#getRoot();
 		if (this.tether) {
@@ -622,7 +634,7 @@ export class TooltipTriggerState {
 			}
 		}
 
-		this.#lastRegisteredId = id;
+		this.#lastRecord = triggerRecord;
 	};
 
 	#clearTransitCheck = () => {
@@ -764,6 +776,7 @@ export class TooltipTriggerState {
 
 		if (root.ignoreNonKeyboardFocus && !isFocusVisible(e.currentTarget)) return;
 		root.setActiveTrigger(this.opts.id.current);
+		root.openedViaFocus = true;
 		root.handleOpen();
 		root.provider.ignoreFocusScroll();
 	};
@@ -833,7 +846,10 @@ export class TooltipContentState {
 		new SafePolygon({
 			triggerNode: () => this.root.triggerNode,
 			contentNode: () => this.root.contentNode,
-			enabled: () => this.root.opts.open.current && !this.root.disableHoverableContent,
+			enabled: () =>
+				this.root.opts.open.current &&
+				!this.root.disableHoverableContent &&
+				!this.root.openedViaFocus,
 			transitIntentTimeout: 180,
 			ignoredTargets: () => {
 				// only skip closing for sibling triggers when there's a skip-delay grace period;

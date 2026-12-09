@@ -1,5 +1,5 @@
 import removeMd from "remove-markdown";
-import { componentDocs, docs, typeHelperDocs, utilityDocs } from "$content/index.js";
+import { agentDocs, componentDocs, docs, typeHelperDocs, utilityDocs } from "#content/index.js";
 
 function cleanContent(raw: string): string {
 	let content = removeMd(raw, {
@@ -46,6 +46,15 @@ export function buildDocsIndex() {
 		};
 	});
 
+	const agents = agentDocs.map((doc) => {
+		return {
+			title: doc.title,
+			content: cleanContent(doc.raw),
+			description: doc.description,
+			href: `/docs/agents/${doc.slug}`,
+		};
+	});
+
 	const mainPages = docs.map((doc) => {
 		return {
 			title: doc.title,
@@ -55,5 +64,5 @@ export function buildDocsIndex() {
 		};
 	});
 
-	return [...components, ...utilities, ...typeHelpers, ...mainPages];
+	return [...agents, ...components, ...utilities, ...typeHelpers, ...mainPages];
 }

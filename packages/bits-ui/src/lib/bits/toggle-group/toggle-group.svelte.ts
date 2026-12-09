@@ -11,16 +11,17 @@ import {
 	boolToStr,
 	boolToEmptyStrOrUndef,
 	boolToTrueOrUndef,
-} from "$lib/internal/attrs.js";
-import { kbd } from "$lib/internal/kbd.js";
-import type { Orientation } from "$lib/shared/index.js";
+} from "#lib/internal/attrs.js";
+import { kbd } from "#lib/internal/kbd.js";
+import type { Orientation } from "#lib/shared/index.js";
 import type {
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
-import { RovingFocusGroup } from "$lib/internal/roving-focus-group.js";
+} from "#lib/internal/types.js";
+import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 export const toggleGroupAttrs = createBitsAttrs({
 	component: "toggle-group",
@@ -56,6 +57,19 @@ abstract class ToggleGroupBaseState {
 		});
 	}
 
+	protected getDisabledItemValues(): Set<string> {
+		const root = this.opts.ref.current;
+		const disabled = new Set<string>();
+		if (!root) return disabled;
+		for (const el of root.querySelectorAll<HTMLElement>(toggleGroupAttrs.selector("item"))) {
+			if (el.hasAttribute("data-disabled") || el.getAttribute("aria-disabled") === "true") {
+				const val = el.getAttribute("data-value");
+				if (val !== null) disabled.add(val);
+			}
+		}
+		return disabled;
+	}
+
 	readonly props = $derived.by(
 		() =>
 			({
@@ -84,6 +98,60 @@ class ToggleGroupSingleState extends ToggleGroupBaseState {
 	constructor(opts: ToggleGroupSingleStateOpts) {
 		super(opts);
 		this.opts = opts;
+
+		registerBitAgent(this, {
+			component: "toggle-group",
+			closed: true,
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ value: this.opts.value.current }),
+			getItems: () => {
+				const root = this.opts.ref.current;
+				if (!root) return [];
+				return Array.from(
+					root.querySelectorAll<HTMLElement>(toggleGroupAttrs.selector("item"))
+				).map((el) => {
+					const val = el.getAttribute("data-value") ?? "";
+					return {
+						value: val,
+						element: el,
+						...(el.hasAttribute("data-disabled") ? { disabled: true } : {}),
+					};
+				});
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const next = val == null ? "" : String(val);
+					const curr = this.opts.value.current;
+					if (curr && curr !== next && this.getDisabledItemValues().has(curr)) {
+						throw new Error(`Cannot release disabled option "${curr}".`);
+					}
+					this.opts.value.current = next;
+				},
+				toggle: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const item = String(val ?? "");
+					const disabled = this.getDisabledItemValues();
+					if (disabled.has(item)) {
+						throw new Error(`Item "${item}" is disabled.`);
+					}
+					const curr = this.opts.value.current;
+					if (curr && curr !== item && disabled.has(curr)) {
+						throw new Error(`Cannot release disabled option "${curr}".`);
+					}
+					this.opts.value.current = this.includesItem(item) ? "" : item;
+				},
+				clear: () => {
+					if (this.opts.disabled.current) return;
+					const curr = this.opts.value.current;
+					if (curr && this.getDisabledItemValues().has(curr)) {
+						throw new Error(`Cannot release disabled option "${curr}".`);
+					}
+					this.opts.value.current = "";
+				},
+			},
+		});
 	}
 
 	includesItem(item: string) {
@@ -120,6 +188,68 @@ class ToggleGroupMultipleState extends ToggleGroupBaseState {
 		super(opts);
 
 		this.opts = opts;
+
+		registerBitAgent(this, {
+			component: "toggle-group",
+			closed: true,
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ value: [...this.opts.value.current], multiple: true }),
+			getItems: () => {
+				const root = this.opts.ref.current;
+				if (!root) return [];
+				return Array.from(
+					root.querySelectorAll<HTMLElement>(toggleGroupAttrs.selector("item"))
+				).map((el) => {
+					const val = el.getAttribute("data-value") ?? "";
+					return {
+						value: val,
+						element: el,
+						...(el.hasAttribute("data-disabled") ? { disabled: true } : {}),
+					};
+				});
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const next = Array.isArray(val)
+						? val.map(String)
+						: val == null || val === ""
+							? []
+							: [String(val)];
+					const disabled = this.getDisabledItemValues();
+					const nextSet = new Set(next);
+					const releasedDisabled = this.opts.value.current.find(
+						(v) => disabled.has(v) && !nextSet.has(v)
+					);
+					if (releasedDisabled !== undefined) {
+						throw new Error(`Cannot release disabled option "${releasedDisabled}".`);
+					}
+					this.opts.value.current = next;
+				},
+				toggle: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const item = String(val ?? "");
+					if (this.getDisabledItemValues().has(item)) {
+						throw new Error(`Item "${item}" is disabled.`);
+					}
+					if (this.includesItem(item)) {
+						this.opts.value.current = this.opts.value.current.filter((v) => v !== item);
+					} else {
+						this.opts.value.current = [...this.opts.value.current, item];
+					}
+				},
+				clear: () => {
+					if (this.opts.disabled.current) return;
+					const disabled = this.getDisabledItemValues();
+					const locked = this.opts.value.current.filter((v) => disabled.has(v));
+					if (locked.length > 0 && locked.length === this.opts.value.current.length) {
+						throw new Error(`Cannot release disabled option "${locked[0]}".`);
+					}
+					this.opts.value.current = locked;
+				},
+			},
+		});
 	}
 
 	includesItem(item: string) {

@@ -16,17 +16,17 @@ import {
 } from "svelte-toolbelt";
 import { Context, watch } from "runed";
 import type { RangeCalendarRootState } from "../range-calendar/range-calendar.svelte.js";
-import { boolToStr, boolToStrTrueOrUndef, boolToEmptyStrOrUndef } from "$lib/internal/attrs.js";
+import { boolToStr, boolToStrTrueOrUndef, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
 import type {
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
-import { useId } from "$lib/internal/use-id.js";
-import type { DateMatcher, Month } from "$lib/shared/index.js";
-import { type Announcer, getAnnouncer } from "$lib/internal/date-time/announcer.js";
-import { type Formatter, createFormatter } from "$lib/internal/date-time/formatter.js";
+} from "#lib/internal/types.js";
+import { useId } from "#lib/internal/use-id.js";
+import type { DateMatcher, Month } from "#lib/shared/index.js";
+import { type Announcer, getAnnouncer } from "#lib/internal/date-time/announcer.js";
+import { type Formatter, createFormatter } from "#lib/internal/date-time/formatter.js";
 import {
 	calendarAttrs,
 	createAccessibleHeading,
@@ -46,9 +46,9 @@ import {
 	getTabbableDate,
 	useMonthViewOptionsSync,
 	useMonthViewPlaceholderSync,
-} from "$lib/internal/date-time/calendar-helpers.svelte.js";
-import { getDateValueType, isBefore, toDate } from "$lib/internal/date-time/utils.js";
-import type { WeekStartsOn } from "$lib/shared/date/types.js";
+} from "#lib/internal/date-time/calendar-helpers.svelte.js";
+import { getDateValueType, isBefore, toDate } from "#lib/internal/date-time/utils.js";
+import type { WeekStartsOn } from "#lib/shared/date/types.js";
 
 interface CalendarRootStateOpts
 	extends
@@ -71,6 +71,7 @@ interface CalendarRootStateOpts
 			numberOfMonths: number;
 			locale: string;
 			calendarLabel: string;
+			headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
 			type: "single" | "multiple";
 			readonly: boolean;
 			disableDaysOutsideMonth: boolean;
@@ -285,6 +286,7 @@ export class CalendarRootState {
 			const removeHeading = createAccessibleHeading({
 				calendarNode: this.opts.ref.current,
 				label: this.fullCalendarLabel,
+				level: this.opts.headingLevel.current,
 				accessibleHeadingId: this.accessibleHeadingId,
 			});
 			return removeHeading;
@@ -779,7 +781,6 @@ export class CalendarNextButtonState {
 				id: this.opts.id.current,
 				role: "button",
 				type: "button",
-				"aria-label": "Next",
 				"aria-disabled": boolToStr(this.isDisabled),
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				disabled: this.isDisabled,
@@ -824,7 +825,6 @@ export class CalendarPrevButtonState {
 				id: this.opts.id.current,
 				role: "button",
 				type: "button",
-				"aria-label": "Previous",
 				"aria-disabled": boolToStr(this.isDisabled),
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				disabled: this.isDisabled,

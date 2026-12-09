@@ -6,11 +6,9 @@ import Compass from "phosphor-svelte/lib/Compass";
 import Link from "phosphor-svelte/lib/Link";
 import Palette from "phosphor-svelte/lib/Palette";
 import Resize from "phosphor-svelte/lib/Resize";
-import Sticker from "phosphor-svelte/lib/Sticker";
-import FigmaLogo from "phosphor-svelte/lib/FigmaLogo";
-import Swap from "phosphor-svelte/lib/Swap";
 import Robot from "phosphor-svelte/lib/Robot";
-import { componentDocs, typeHelperDocs, utilityDocs } from "$content/index.js";
+import Sticker from "phosphor-svelte/lib/Sticker";
+import { agentDocs, componentDocs, typeHelperDocs, utilityDocs } from "#content/index.js";
 
 export type NavItem = {
 	title: string;
@@ -35,6 +33,37 @@ export type Navigation = {
 };
 
 const filteredComponents = componentDocs;
+
+const AGENT_DOC_ORDER = ["overview", "safety", "ui-sdk", "api-reference"];
+
+/**
+ * Generates the navigation items for the Agents / WebMCP section of the sidebar.
+ */
+function generateAgentsNav(): SidebarNavItem[] {
+	const agentNavItems: SidebarNavItem[] = [];
+
+	for (const doc of agentDocs) {
+		agentNavItems.push({
+			title: doc.title,
+			href: `/docs/agents/${doc.slug}`,
+			label: "navLabel" in doc ? (doc.navLabel as string) : undefined,
+			items: [],
+		});
+	}
+
+	agentNavItems.sort((a, b) => {
+		const slugA = a.href?.split("/").pop() ?? "";
+		const slugB = b.href?.split("/").pop() ?? "";
+		const idxA = AGENT_DOC_ORDER.indexOf(slugA);
+		const idxB = AGENT_DOC_ORDER.indexOf(slugB);
+		if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+		if (idxA !== -1) return -1;
+		if (idxB !== -1) return 1;
+		return a.title.localeCompare(b.title);
+	});
+
+	return agentNavItems;
+}
 
 /**
  * Generates the navigation items for the components section of the sidebar.
@@ -142,19 +171,7 @@ function generateOverviewNav(): SidebarNavItem[] {
 			icon: CirclesThreePlus,
 		},
 		{
-			title: "Figma",
-			href: "/docs/figma-file",
-			items: [],
-			icon: FigmaLogo,
-		},
-		{
-			title: "Migration Guide",
-			href: "/docs/migration-guide",
-			items: [],
-			icon: Swap,
-		},
-		{
-			title: "LLMs",
+			title: "llms.txt",
 			href: "/docs/llms",
 			items: [],
 			icon: Robot,
@@ -173,6 +190,11 @@ export const navigation: Navigation = {
 		{
 			title: "Overview",
 			items: generateOverviewNav(),
+		},
+		{
+			title: "Agents",
+			label: "New",
+			items: generateAgentsNav(),
 		},
 		{
 			title: "Components",

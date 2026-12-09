@@ -1,16 +1,31 @@
 import { error, redirect } from "@sveltejs/kit";
 import type { Component } from "svelte";
-import type { Doc } from "$content/index.js";
+import type { Doc } from "#content/index.js";
 import {
 	getAPISchemas,
 	getUtilityAPISchemas,
 	isBit,
 	isUtility,
-} from "$lib/content/api-reference/index.js";
-import { utilityDocs, componentDocs, docs, typeHelperDocs, policyDocs } from "$content/index.js";
-import type { APISchema } from "$lib/content/types.js";
+} from "#lib/content/api-reference/index.js";
+import {
+	agentDocs,
+	utilityDocs,
+	componentDocs,
+	docs,
+	typeHelperDocs,
+	policyDocs,
+} from "#content/index.js";
+import type { APISchema } from "#lib/content/types.js";
+import { getAgentSupport, type AgentSupportSchema } from "#lib/content/agent-support.js";
 
-const allDocs = [...docs, ...componentDocs, ...utilityDocs, ...typeHelperDocs, ...policyDocs];
+const allDocs = [
+	...docs,
+	...agentDocs,
+	...componentDocs,
+	...utilityDocs,
+	...typeHelperDocs,
+	...policyDocs,
+];
 
 export type DocResolver = () => Promise<{ default: Component; metadata: Doc }>;
 export type DocMetadata = (typeof allDocs)[number];
@@ -54,9 +69,12 @@ export async function getDoc(
 	};
 }
 
-export async function getComponentDoc(
-	slug: string
-): Promise<{ component: Component; metadata: DocMetadata; schemas: APISchema[] }> {
+export async function getComponentDoc(slug: string): Promise<{
+	component: Component;
+	metadata: DocMetadata;
+	schemas: APISchema[];
+	agentSupport?: AgentSupportSchema;
+}> {
 	if (slug === "components") {
 		redirect(303, "/docs/components/accordion");
 	}
@@ -86,6 +104,7 @@ export async function getComponentDoc(
 		component: doc.default,
 		metadata: metadata,
 		schemas: getAPISchemas(componentName),
+		agentSupport: getAgentSupport(componentName),
 	};
 }
 

@@ -9,20 +9,20 @@ import {
 } from "svelte-toolbelt";
 import { Context, watch } from "runed";
 import { DateFieldInputState, DateFieldRootState } from "../date-field/date-field.svelte.js";
-import { useId } from "$lib/internal/use-id.js";
+import { useId } from "#lib/internal/use-id.js";
 import type {
 	DateOnInvalid,
 	DateRange,
 	DateRangeValidator,
 	SegmentPart,
-} from "$lib/shared/index.js";
-import type { RefAttachment, WithRefOpts } from "$lib/internal/types.js";
-import { createBitsAttrs, boolToEmptyStrOrUndef } from "$lib/internal/attrs.js";
-import type { Granularity } from "$lib/shared/date/types.js";
-import { type Formatter, createFormatter } from "$lib/internal/date-time/formatter.js";
-import { removeDescriptionElement } from "$lib/internal/date-time/field/helpers.js";
-import { isBefore } from "$lib/internal/date-time/utils.js";
-import { getFirstSegment } from "$lib/internal/date-time/field/segments.js";
+} from "#lib/shared/index.js";
+import type { RefAttachment, WithRefOpts } from "#lib/internal/types.js";
+import { createBitsAttrs, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
+import type { Granularity } from "#lib/shared/date/types.js";
+import { type Formatter, createFormatter } from "#lib/internal/date-time/formatter.js";
+import { removeDescriptionElement } from "#lib/internal/date-time/field/helpers.js";
+import { isBefore } from "#lib/internal/date-time/utils.js";
+import { getFirstSegment } from "#lib/internal/date-time/field/segments.js";
 
 export const dateRangeFieldAttrs = createBitsAttrs({
 	component: "date-range-field",
@@ -34,7 +34,8 @@ export const DateRangeFieldRootContext = new Context<DateRangeFieldRootState>(
 );
 
 interface DateRangeFieldRootStateOpts
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		WritableBoxedValues<{
 			value: DateRange;
 			placeholder: DateValue;
@@ -111,6 +112,10 @@ export class DateRangeFieldRootState {
 				} else if (value.start === undefined && value.end === undefined) {
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
+					// start/end may already be `undefined` while segments are partially
+					// filled, so the fields' own value watchers won't reset them
+					this.startFieldState?.resetSegmentValues();
+					this.endFieldState?.resetSegmentValues();
 				}
 			}
 		);
@@ -260,7 +265,8 @@ export class DateRangeFieldLabelState {
 }
 
 interface DateRangeFieldInputStateOpts
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		WritableBoxedValues<{
 			value: DateValue | undefined;
 		}>,
@@ -292,6 +298,8 @@ export class DateRangeFieldInputState {
 			},
 			root
 		);
+		if (type === "start") root.startFieldState = fieldState;
+		else root.endFieldState = fieldState;
 		return new DateFieldInputState({ name: opts.name, id: opts.id, ref: opts.ref }, fieldState);
 	}
 }

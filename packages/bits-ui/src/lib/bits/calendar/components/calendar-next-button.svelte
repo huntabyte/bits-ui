@@ -2,7 +2,7 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import { CalendarNextButtonState } from "../calendar.svelte.js";
 	import type { CalendarNextButtonProps } from "../types.js";
-	import { createId } from "$lib/internal/create-id.js";
+	import { createId } from "#lib/internal/create-id.js";
 
 	const uid = $props.id();
 
@@ -13,6 +13,7 @@
 		ref = $bindable(null),
 		// for safari
 		tabindex = 0,
+		"aria-label": ariaLabel = "Next",
 		...restProps
 	}: CalendarNextButtonProps = $props();
 
@@ -24,7 +25,9 @@
 		),
 	});
 
-	const mergedProps = $derived(mergeProps(restProps, nextButtonState.props, { tabindex }));
+	const mergedProps = $derived(
+		mergeProps(restProps, nextButtonState.props, { tabindex, "aria-label": ariaLabel })
+	);
 </script>
 
 {#if child}

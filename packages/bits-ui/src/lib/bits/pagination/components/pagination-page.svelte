@@ -2,7 +2,7 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import type { PaginationPageProps } from "../types.js";
 	import { PaginationPageState } from "../pagination.svelte.js";
-	import { createId } from "$lib/internal/create-id.js";
+	import { createId } from "#lib/internal/create-id.js";
 
 	const uid = $props.id();
 
@@ -14,6 +14,7 @@
 		type = "button",
 		ref = $bindable(null),
 		disabled = false,
+		"aria-label": ariaLabel,
 		...restProps
 	}: PaginationPageProps = $props();
 
@@ -27,7 +28,12 @@
 		disabled: boxWith(() => Boolean(disabled)),
 	});
 
-	const mergedProps = $derived(mergeProps(restProps, pageState.props, { type }));
+	const mergedProps = $derived(
+		mergeProps(restProps, pageState.props, {
+			type,
+			"aria-label": ariaLabel ?? `Page ${page.value}`,
+		})
+	);
 </script>
 
 {#if child}

@@ -4,6 +4,8 @@ import {
 	onDestroyEffect,
 	srOnlyStyles,
 	attachRef,
+	getWindow,
+	type WritableBox,
 	type WritableBoxedValues,
 	type ReadableBoxedValues,
 } from "svelte-toolbelt";
@@ -16,12 +18,13 @@ import type {
 	BitsPointerEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
-import { kbd } from "$lib/internal/kbd.js";
-import { createBitsAttrs, boolToStr, boolToEmptyStrOrUndef } from "$lib/internal/attrs.js";
-import { getFirstNonCommentChild } from "$lib/internal/dom.js";
+} from "#lib/internal/types.js";
+import { kbd } from "#lib/internal/kbd.js";
+import { createBitsAttrs, boolToStr, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
+import { getFirstNonCommentChild } from "#lib/internal/dom.js";
 import { computeCommandScore } from "./index.js";
-import { cssEscape } from "$lib/internal/css-escape.js";
+import { cssEscape } from "#lib/internal/css-escape.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const COMMAND_VALUE_ATTR = "data-value";
 
@@ -112,6 +115,7 @@ export class CommandRootState {
 	key = $state(0);
 	viewportNode = $state<HTMLElement | null>(null);
 	inputNode = $state<HTMLElement | null>(null);
+	inputValueBox: WritableBox<string> | null = null;
 	labelNode = $state<HTMLElement | null>(null);
 	// published state that the components and other things can react to
 	commandState = $state.raw<CommandState>(defaultState);
@@ -179,6 +183,55 @@ export class CommandRootState {
 		this.onkeydown = this.onkeydown.bind(this);
 		onDestroyEffect(() => {
 			this.#isDestroyed = true;
+		});
+
+		registerBitAgent(this, {
+			component: "command",
+			getElements: () => [this.inputNode, this.opts.ref.current],
+			getState: () => ({
+				search: this._commandState.search,
+				value: this._commandState.value,
+			}),
+			getItems: () =>
+				this.getValidItems().map((el) => ({
+					value: el.getAttribute(COMMAND_VALUE_ATTR) ?? "",
+					element: el,
+					...(el.getAttribute("aria-disabled") === "true" ? { disabled: true } : {}),
+				})),
+			pressTarget: {
+				getContainer: () => this.viewportNode ?? this.opts.ref.current,
+				selector: COMMAND_ITEM_SELECTOR,
+			},
+			actions: {
+				setSearch: (q: unknown) => {
+					const next = q == null ? "" : String(q);
+					if (this.inputValueBox) {
+						this.inputValueBox.current = next;
+					}
+					this.setState("search", next);
+					if (this.inputNode instanceof HTMLInputElement) {
+						if (this.inputNode.value !== next) {
+							this.inputNode.value = next;
+						}
+						this.inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				},
+				setValue: (v: unknown) => {
+					this.setValue(v == null ? "" : String(v));
+				},
+				clear: () => {
+					if (this.inputValueBox) {
+						this.inputValueBox.current = "";
+					}
+					this.setState("search", "");
+					if (this.inputNode instanceof HTMLInputElement) {
+						if (this.inputNode.value !== "") {
+							this.inputNode.value = "";
+						}
+						this.inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				},
+			},
 		});
 	}
 
@@ -1362,7 +1415,13 @@ export class CommandInputState {
 	constructor(opts: CommandInputStateOpts, root: CommandRootState) {
 		this.opts = opts;
 		this.root = root;
+		this.root.inputValueBox = this.opts.value;
 		this.attachment = attachRef(this.opts.ref, (v) => (this.root.inputNode = v));
+		onDestroyEffect(() => {
+			if (this.root.inputValueBox === this.opts.value) {
+				this.root.inputValueBox = null;
+			}
+		});
 		watch(
 			() => this.opts.ref.current,
 			() => {
@@ -1683,9 +1742,10 @@ export class CommandViewportState {
 			([node, listNode]) => {
 				if (node === null || listNode === null) return;
 				let aF: number;
+				const win = getWindow(node);
 
-				const observer = new ResizeObserver(() => {
-					aF = requestAnimationFrame(() => {
+				const observer = new win.ResizeObserver(() => {
+					aF = win.requestAnimationFrame(() => {
 						const height = node.offsetHeight;
 						listNode.style.setProperty(
 							"--bits-command-list-height",
@@ -1697,7 +1757,7 @@ export class CommandViewportState {
 				observer.observe(node);
 
 				return () => {
-					cancelAnimationFrame(aF);
+					win.cancelAnimationFrame(aF);
 					observer.unobserve(node);
 				};
 			}

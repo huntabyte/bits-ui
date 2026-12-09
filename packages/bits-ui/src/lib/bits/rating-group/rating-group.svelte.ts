@@ -11,14 +11,15 @@ import type {
 	BitsPointerEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
-import { createBitsAttrs, boolToStr, boolToEmptyStrOrUndef } from "$lib/internal/attrs.js";
+} from "#lib/internal/types.js";
+import { createBitsAttrs, boolToStr, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
 import type {
 	RatingGroupAriaValuetext,
 	RatingGroupItemState as RatingGroupItemStateType,
 } from "./types.js";
-import type { Orientation } from "$lib/shared/index.js";
-import { kbd } from "$lib/internal/kbd.js";
+import type { Orientation } from "#lib/shared/index.js";
+import { kbd } from "#lib/internal/kbd.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const ratingGroupAttrs = createBitsAttrs({
 	component: "rating-group",
@@ -28,7 +29,8 @@ const ratingGroupAttrs = createBitsAttrs({
 const RatingGroupRootContext = new Context<RatingGroupRootState>("RatingGroup.Root");
 
 interface RatingGroupRootStateOpts
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		ReadableBoxedValues<{
 			disabled: boolean;
 			required: boolean;
@@ -95,6 +97,35 @@ export class RatingGroupRootState {
 		this.onkeydown = this.onkeydown.bind(this);
 		this.onpointerleave = this.onpointerleave.bind(this);
 		this.domContext = new DOMContext(this.opts.ref);
+
+		registerBitAgent(this, {
+			component: "rating-group",
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current || this.opts.readonly.current,
+			getState: () => ({
+				value: this.opts.value.current,
+				min: this.opts.min.current,
+				max: this.opts.max.current,
+				...(this.opts.allowHalf.current ? { step: 0.5 } : { step: 1 }),
+			}),
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current || this.opts.readonly.current) return;
+					const num = Number(val);
+					if (Number.isNaN(num)) {
+						throw new Error(`Expected a number for rating, got "${String(val)}".`);
+					}
+					const snapped = this.opts.allowHalf.current
+						? Math.round(num * 2) / 2
+						: Math.round(num);
+					this.setValue(snapped);
+				},
+				clear: () => {
+					if (this.opts.disabled.current || this.opts.readonly.current) return;
+					this.setValue(this.opts.min.current);
+				},
+			},
+		});
 	}
 
 	isActive(itemIndex: number): boolean {
@@ -300,7 +331,8 @@ export class RatingGroupRootState {
 }
 
 interface RatingGroupItemStateOpts
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		ReadableBoxedValues<{
 			disabled: boolean;
 			index: number;

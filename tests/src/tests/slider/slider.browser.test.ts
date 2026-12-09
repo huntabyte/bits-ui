@@ -8,8 +8,11 @@ import SliderWithLabelsTest, {
 	type SliderWithLabelsTestProps,
 } from "./slider-test-with-labels.svelte";
 import SliderInAccordionTest from "./slider-in-accordion-test.svelte";
-import SliderManyStepsTest from "./slider-many-steps-test.svelte";
+import SliderManyStepsTest, {
+	type SliderManyStepsTestProps,
+} from "./slider-many-steps-test.svelte";
 import { page, userEvent, type Locator } from "vitest/browser";
+import { SliderRootState } from "../../../../packages/bits-ui/dist/bits/slider/slider.svelte.js";
 
 const kbd = getTestKbd();
 
@@ -678,6 +681,105 @@ describe("floating point precision", () => {
 		expect(ticks[4]).toHaveAttribute("data-value", "1.4");
 		expect(ticks[5]).toHaveAttribute("data-value", "1.5");
 	});
+
+	it("should step from `min` when `min` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [0.5],
+			min: 0.5,
+			max: 5.5,
+			step: 1,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(6);
+		expect(ticks[0]).toHaveAttribute("data-value", "0.5");
+		expect(ticks[5]).toHaveAttribute("data-value", "5.5");
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.5");
+
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1.5");
+
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", "5.5");
+	});
+
+	it("should not step past `max` when `max` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [1],
+			min: 0,
+			max: 1.5,
+			step: 1,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(2);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1");
+	});
+
+	it("should not step past `max` when `max / step` has a floating point error", async () => {
+		const t = await setup({
+			value: [0.07],
+			min: 0,
+			max: 0.07,
+			step: 0.01,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(8);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.07");
+	});
+
+	it("should step from `min` when `min` is written in exponent notation", async () => {
+		const t = await setup({
+			value: [1.5e-7],
+			min: 1.5e-7,
+			max: 1e-6,
+			step: 1e-7,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(9);
+		expect(ticks[0]).toHaveAttribute("data-value", "1.5e-7");
+		expect(ticks[8]).toHaveAttribute("data-value", "9.5e-7");
+	});
+
+	it("should round a `min` from floating point arithmetic to the decimal places of `step`", async () => {
+		const t = await setup({
+			value: [0.3],
+			min: 0.1 + 0.2,
+			max: 1,
+			step: 0.1,
+		});
+
+		expect(t.getAllByTestId("tick")[0]).toHaveAttribute("data-value", "0.3");
+	});
+
+	it("should reach `max` when `step` divides it but needs 17 significant digits", async () => {
+		const t = await setup({
+			value: [0],
+			min: 0,
+			max: Math.PI,
+			step: Math.PI / 2,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(3);
+		expect(ticks[2]).toHaveAttribute("data-value", String(Math.PI));
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", String(Math.PI));
+	});
 });
 
 const IS_ENOUGH_CLOSE = 0.0001;
@@ -1100,4 +1202,57 @@ describe("many steps", () => {
 		expect(ticks).toHaveLength(11);
 		expect(isCloseEnough(50, (ticks[5]!.element() as HTMLElement).style.left)).toBeTruthy();
 	});
+});
+
+describe("layout changes", () => {
+	const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+	const halveWidth = (el: HTMLElement) => {
+		el.style.width = `${el.offsetWidth / 2}px`;
+	};
+	const unmeasured = [
+		{ name: "trackPadding is set", props: { trackPadding: 5 } },
+		{ name: "thumbPositioning is exact", props: { thumbPositioning: "exact" } },
+	] as const;
+
+	async function renderTracked(props: Partial<SliderManyStepsTestProps> = {}) {
+		const create = vi.spyOn(SliderRootState, "create");
+		// value 0 so a contained thumb's position depends on the track width
+		const view = await render(SliderManyStepsTest, { max: 10, value: 0, ...props });
+		const root = create.mock.results[0]!.value;
+		create.mockRestore();
+		const el = root.opts.ref.current as HTMLElement;
+		const thumb = el.querySelector<HTMLElement>("[data-testid=thumb]")!;
+		// let the initial resize observation settle
+		await nextFrame();
+		await nextFrame();
+		return { view, root, el, thumb };
+	}
+
+	it.each(unmeasured)("does not recompute positions on resize when $name", async ({ props }) => {
+		const subject = await renderTracked(props);
+		const control = await renderTracked();
+		const getThumbScale = vi.spyOn(subject.root, "getThumbScale");
+		const controlLeft = control.thumb.style.left;
+
+		halveWidth(subject.el);
+		halveWidth(control.el);
+		// both resizes go through the same observer, so once the measured control has moved,
+		// the unmeasured subject would have recomputed too if it tracked layout changes
+		await vi.waitFor(() => expect(control.thumb.style.left).not.toBe(controlLeft));
+		await nextFrame();
+		expect(getThumbScale).not.toHaveBeenCalled();
+	});
+
+	it.each(unmeasured)(
+		"repositions on resize after switching from $name to contained",
+		async ({ props }) => {
+			const t = await renderTracked(props);
+			await t.view.rerender({ trackPadding: undefined, thumbPositioning: "contain" });
+			await nextFrame();
+			const left = t.thumb.style.left;
+
+			halveWidth(t.el);
+			await vi.waitFor(() => expect(t.thumb.style.left).not.toBe(left));
+		}
+	);
 });

@@ -2,8 +2,8 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import type { MenuRadioItemProps } from "../types.js";
 	import { MenuRadioItemState } from "../menu.svelte.js";
-	import { createId } from "$lib/internal/create-id.js";
-	import { noop } from "$lib/internal/noop.js";
+	import { createId } from "#lib/internal/create-id.js";
+	import { noop } from "#lib/internal/noop.js";
 
 	const uid = $props.id();
 
@@ -15,6 +15,7 @@
 		onSelect = noop,
 		id = createId(uid),
 		disabled = false,
+		textValue,
 		closeOnSelect = true,
 		...restProps
 	}: MenuRadioItemProps = $props();
@@ -23,6 +24,7 @@
 		value: boxWith(() => value),
 		id: boxWith(() => id),
 		disabled: boxWith(() => disabled),
+		textValue: boxWith(() => textValue),
 		onSelect: boxWith(() => handleSelect),
 		ref: boxWith(
 			() => ref,

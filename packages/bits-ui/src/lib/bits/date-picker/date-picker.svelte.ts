@@ -1,13 +1,14 @@
 import type { DateValue } from "@internationalized/date";
 import { Context } from "runed";
 import { type ReadableBoxedValues, type WritableBoxedValues } from "svelte-toolbelt";
-import type { DateMatcher, SegmentPart } from "$lib/shared/index.js";
-import type { Granularity, HourCycle, WeekStartsOn } from "$lib/shared/date/types.js";
+import type { DateMatcher, SegmentPart } from "#lib/shared/index.js";
+import type { Granularity, HourCycle, WeekStartsOn } from "#lib/shared/date/types.js";
 
 export const DatePickerRootContext = new Context<DatePickerRootState>("DatePicker.Root");
 
 interface DatePickerRootStateOpts
-	extends WritableBoxedValues<{
+	extends
+		WritableBoxedValues<{
 			value: DateValue | undefined;
 			open: boolean;
 			placeholder: DateValue;
@@ -32,6 +33,7 @@ interface DatePickerRootStateOpts
 			fixedWeeks: boolean;
 			numberOfMonths: number;
 			calendarLabel: string;
+			headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
 			disableDaysOutsideMonth: boolean;
 			initialFocus: boolean;
 			onDateSelect?: () => void;

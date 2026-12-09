@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { resolveDirProp } from "#lib/bits/utilities/config/prop-resolvers.js";
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import { untrack } from "svelte";
 	import { FloatingContentState } from "../use-floating-layer.svelte.js";
 	import type { ContentImplProps } from "./index.js";
-	import { useId } from "$lib/internal/use-id.js";
+	import { createId } from "#lib/internal/create-id.js";
+
+	const uid = $props.id();
 
 	let {
 		content,
@@ -21,9 +24,9 @@
 		sticky = "partial",
 		updatePositionStrategy = "optimized",
 		strategy = "fixed",
-		dir = "ltr",
+		dir,
 		style = {},
-		wrapperId = useId(),
+		wrapperId = createId(uid),
 		customAnchor = null,
 		enabled,
 		tooltip = false,
@@ -45,7 +48,7 @@
 			sticky: boxWith(() => sticky),
 			updatePositionStrategy: boxWith(() => updatePositionStrategy),
 			strategy: boxWith(() => strategy),
-			dir: boxWith(() => dir),
+			dir: resolveDirProp(() => dir),
 			style: boxWith(() => style),
 			enabled: boxWith(() => enabled),
 			wrapperId: boxWith(() => wrapperId),

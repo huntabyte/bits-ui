@@ -5,15 +5,17 @@
 	import { type DateValue } from "@internationalized/date";
 	import { CalendarRootState } from "../calendar.svelte.js";
 	import type { CalendarRootProps } from "../types.js";
-	import { useId } from "$lib/internal/use-id.js";
-	import { noop } from "$lib/internal/noop.js";
-	import { getDefaultDate } from "$lib/internal/date-time/utils.js";
-	import { resolveLocaleProp } from "$lib/bits/utilities/config/prop-resolvers.js";
+	import { createId } from "#lib/internal/create-id.js";
+	import { noop } from "#lib/internal/noop.js";
+	import { getDefaultDate } from "#lib/internal/date-time/utils.js";
+	import { resolveLocaleProp } from "#lib/bits/utilities/config/prop-resolvers.js";
+
+	const uid = $props.id();
 
 	let {
 		child,
 		children,
-		id = useId(),
+		id = createId(uid),
 		ref = $bindable(null),
 		value = $bindable(),
 		onValueChange = noop,
@@ -28,6 +30,7 @@
 		numberOfMonths = 1,
 		locale,
 		calendarLabel = "Event",
+		headingLevel = 2,
 		disabled = false,
 		readonly = false,
 		minValue = undefined,
@@ -95,6 +98,7 @@
 		numberOfMonths: boxWith(() => numberOfMonths),
 		locale: resolveLocaleProp(() => locale),
 		calendarLabel: boxWith(() => calendarLabel),
+		headingLevel: boxWith(() => headingLevel),
 		readonly: boxWith(() => readonly),
 		disabled: boxWith(() => disabled),
 		minValue: boxWith(() => minValue),

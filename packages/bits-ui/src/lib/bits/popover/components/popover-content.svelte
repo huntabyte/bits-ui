@@ -2,11 +2,11 @@
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import type { PopoverContentProps } from "../types.js";
 	import { PopoverContentState } from "../popover.svelte.js";
-	import PopperLayer from "$lib/bits/utilities/popper-layer/popper-layer.svelte";
-	import { noop } from "$lib/internal/noop.js";
-	import { createId } from "$lib/internal/create-id.js";
-	import { getFloatingContentCSSVars } from "$lib/internal/floating-svelte/floating-utils.svelte.js";
-	import PopperLayerForceMount from "$lib/bits/utilities/popper-layer/popper-layer-force-mount.svelte";
+	import PopperLayer from "#lib/bits/utilities/popper-layer/popper-layer.svelte";
+	import { noop } from "#lib/internal/noop.js";
+	import { createId } from "#lib/internal/create-id.js";
+	import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
+	import PopperLayerForceMount from "#lib/bits/utilities/popper-layer/popper-layer-force-mount.svelte";
 
 	const uid = $props.id();
 
@@ -38,7 +38,8 @@
 		customAnchor: boxWith(() => customAnchor),
 	});
 
-	const mergedProps = $derived(mergeProps(restProps, contentState.props));
+	// default role matches the trigger's `aria-haspopup="dialog"`; user `role` overrides it
+	const mergedProps = $derived(mergeProps({ role: "dialog" }, restProps, contentState.props));
 
 	// respect user's trapFocus setting, but disable when hover-opened without interaction
 	const effectiveTrapFocus = $derived(trapFocus && contentState.shouldTrapFocus);

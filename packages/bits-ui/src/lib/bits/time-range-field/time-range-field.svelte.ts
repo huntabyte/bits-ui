@@ -10,24 +10,24 @@ import {
 import { Context, watch } from "runed";
 import { TimeFieldRootState } from "../time-field/time-field.svelte.js";
 import { TimeFieldInputState } from "../time-field/time-field.svelte.js";
-import { useId } from "$lib/internal/use-id.js";
-import type { TimeSegmentPart } from "$lib/shared/index.js";
-import type { RefAttachment, WithRefOpts } from "$lib/internal/types.js";
-import { createBitsAttrs, boolToEmptyStrOrUndef } from "$lib/internal/attrs.js";
+import { useId } from "#lib/internal/use-id.js";
+import type { TimeSegmentPart } from "#lib/shared/index.js";
+import type { RefAttachment, WithRefOpts } from "#lib/internal/types.js";
+import { createBitsAttrs, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
 import type {
 	TimeGranularity,
 	TimeOnInvalid,
 	TimeRange,
 	TimeRangeValidator,
 	TimeValue,
-} from "$lib/shared/date/types.js";
-import { type TimeFormatter, createTimeFormatter } from "$lib/internal/date-time/formatter.js";
-import { removeDescriptionElement } from "$lib/internal/date-time/field/helpers.js";
-import { getFirstSegment } from "$lib/internal/date-time/field/segments.js";
+} from "#lib/shared/date/types.js";
+import { type TimeFormatter, createTimeFormatter } from "#lib/internal/date-time/formatter.js";
+import { removeDescriptionElement } from "#lib/internal/date-time/field/helpers.js";
+import { getFirstSegment } from "#lib/internal/date-time/field/segments.js";
 import {
 	convertTimeValueToTime,
 	isTimeBefore,
-} from "$lib/internal/date-time/field/time-helpers.js";
+} from "#lib/internal/date-time/field/time-helpers.js";
 
 export const timeRangeFieldAttrs = createBitsAttrs({
 	component: "time-range-field",
@@ -39,7 +39,8 @@ export const TimeRangeFieldRootContext = new Context<TimeRangeFieldRootState>(
 );
 
 interface TimeRangeFieldRootStateOpts<T extends TimeValue = Time>
-	extends WithRefOpts,
+	extends
+		WithRefOpts,
 		WritableBoxedValues<{
 			value: TimeRange<T>;
 			placeholder: TimeValue;
@@ -132,6 +133,10 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 				} else if (value.start === undefined && value.end === undefined) {
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
+					// start/end may already be `undefined` while segments are partially
+					// filled, so the fields' own value watchers won't reset them
+					this.startFieldState?.resetSegmentValues();
+					this.endFieldState?.resetSegmentValues();
 				}
 			}
 		);
@@ -282,7 +287,8 @@ export class TimeRangeFieldLabelState {
 }
 
 interface TimeRangeFieldInputStateOpts<T extends TimeValue = Time>
-	extends WritableBoxedValues<{
+	extends
+		WritableBoxedValues<{
 			value: T | undefined;
 		}>,
 		ReadableBoxedValues<{
@@ -314,6 +320,8 @@ export class TimeRangeFieldInputState {
 			},
 			root
 		);
+		if (type === "start") root.startFieldState = fieldState;
+		else root.endFieldState = fieldState;
 
 		return new TimeFieldInputState({ name: opts.name, id: opts.id, ref: opts.ref }, fieldState);
 	}

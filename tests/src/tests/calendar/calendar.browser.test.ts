@@ -157,6 +157,22 @@ describe("type='single'", () => {
 	});
 
 	describe("Navigation", () => {
+		it("should default the prev/next button `aria-label`", async () => {
+			const t = await setup({ value: calendarDate });
+			await expect.element(t.prevButton).toHaveAttribute("aria-label", "Previous");
+			await expect.element(t.nextButton).toHaveAttribute("aria-label", "Next");
+		});
+
+		it("should respect a user-supplied prev/next button `aria-label`", async () => {
+			const t2 = await setup({
+				value: calendarDate,
+				prevLabel: "Previous month",
+				nextLabel: "Next month",
+			});
+			await expect.element(t2.prevButton).toHaveAttribute("aria-label", "Previous month");
+			await expect.element(t2.nextButton).toHaveAttribute("aria-label", "Next month");
+		});
+
 		it("should navigate the months forward using the next button", async () => {
 			await setup({ value: calendarDate });
 			const heading = page.getByTestId("heading");
@@ -570,6 +586,24 @@ describe("type='single'", () => {
 			await expect
 				.element(page.getByTestId("date-3-1"))
 				.toHaveAttribute("aria-label", "Sunday, March 1, 2026");
+		});
+
+		it("should render the accessible heading at level 2 by default", async () => {
+			await setup({ placeholder: calendarDate, calendarLabel: "Booking date" });
+			await expect
+				.element(page.getByRole("heading", { name: "Booking date January 1980" }))
+				.toHaveAttribute("aria-level", "2");
+		});
+
+		it("should respect the `headingLevel` prop", async () => {
+			await setup({
+				placeholder: calendarDate,
+				calendarLabel: "Booking date",
+				headingLevel: 3,
+			});
+			await expect
+				.element(page.getByRole("heading", { name: "Booking date January 1980" }))
+				.toHaveAttribute("aria-level", "3");
 		});
 	});
 

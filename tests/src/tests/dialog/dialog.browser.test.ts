@@ -20,6 +20,9 @@ import DialogScrollbarGutterTest from "./dialog-scrollbar-gutter-test.svelte";
 import DialogSingleFocusableTest from "./dialog-single-focusable-test.svelte";
 import DialogShadowRootTest from "./dialog-shadow-root-test.svelte";
 import DialogShadowFieldTest from "./dialog-shadow-field-test.svelte";
+import DialogOpenOnMountTest from "./dialog-open-on-mount-test.svelte";
+import DialogBodyPointerTest from "./dialog-body-pointer-test.svelte";
+import DialogNestedPopoverTest from "./dialog-nested-popover-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -99,7 +102,7 @@ describe("Open/Close Behavior", () => {
 		await expectNotExists(page.getByTestId("content"));
 	});
 
-	it.todo("should close when the `Escape` key is pressed", async () => {
+	it("should close when the `Escape` key is pressed", async () => {
 		await open();
 		await userEvent.keyboard(kbd.ESCAPE);
 		await expectNotExists(page.getByTestId("content"));
@@ -214,7 +217,10 @@ describe("Focus Management", () => {
 		await expect.element(outsideButton).toHaveFocus();
 
 		const toggleButton = page.getByTestId("toggle");
-		await page.getByTestId("toggle").click();
+		const toggleElement = toggleButton.element();
+		if (!(toggleElement instanceof HTMLElement)) throw new Error("Missing toggle button");
+		toggleElement.focus();
+		await userEvent.keyboard(kbd.ENTER);
 		await expectExists(page.getByTestId("content"));
 
 		await userEvent.keyboard(kbd.ESCAPE);
@@ -244,6 +250,78 @@ describe("Focus Management", () => {
 		await expectNotExists(page.getByTestId("content"));
 
 		await expect.element(page.getByTestId("close-focus-override")).toHaveFocus();
+	});
+
+	it.each([
+		{
+			name: "portaled popover",
+			props: {},
+			forward: ["first", "popover-trigger", "last", "in-popover"],
+		},
+		{
+			name: "inline popover",
+			props: { popoverPortalDisabled: true },
+			forward: ["first", "popover-trigger", "in-popover", "last"],
+		},
+		{
+			name: "inline dialog with a page tab stop before the portaled popover",
+			props: { dialogPortalDisabled: true },
+			forward: ["first", "popover-trigger", "last", "in-popover"],
+		},
+	])(
+		"should keep Tab looping through the dialog and a nested `trapFocus={false}` popover ($name)",
+		async ({ props, forward }) => {
+			await render(DialogNestedPopoverTest, props);
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("content"));
+			await waitForDismissibleLayer(page.getByTestId("content"));
+			await page.getByTestId("popover-trigger").click();
+			await expectExists(page.getByTestId("popover-content"));
+
+			const expectFocus = async (id: string) => {
+				await expect.element(page.getByTestId(id)).toHaveFocus();
+			};
+
+			(page.getByTestId("in-popover").element() as HTMLElement).focus();
+			const start = forward.indexOf("in-popover");
+			for (let i = 1; i <= forward.length; i++) {
+				await userEvent.keyboard(kbd.TAB);
+				await expectFocus(forward[(start + i) % forward.length]!);
+			}
+			for (let i = 1; i <= forward.length; i++) {
+				await userEvent.keyboard(kbd.SHIFT_TAB);
+				await expectFocus(forward[(start - i + forward.length) % forward.length]!);
+			}
+		}
+	);
+
+	it.each([
+		["Behind the dialog", "behind"],
+		["After the dialog", "after"],
+	])(
+		"should pull focus moved to %s back while a nested `trapFocus={false}` popover is open",
+		async (_, id) => {
+			await render(DialogNestedPopoverTest);
+			await page.getByTestId("trigger").click();
+			await waitForDismissibleLayer(page.getByTestId("content"));
+			await page.getByTestId("popover-trigger").click();
+			await expect.element(page.getByTestId("in-popover")).toHaveFocus();
+
+			(page.getByTestId(id).element() as HTMLElement).focus();
+			await expect.element(page.getByTestId("popover-trigger")).toHaveFocus();
+		}
+	);
+
+	it("should move Shift+Tab from a nested popover's content element to the dialog", async () => {
+		await render(DialogNestedPopoverTest, { dialogPortalDisabled: true });
+		await page.getByTestId("trigger").click();
+		await waitForDismissibleLayer(page.getByTestId("content"));
+		await page.getByTestId("popover-trigger").click();
+		await expect.element(page.getByTestId("in-popover")).toHaveFocus();
+
+		(page.getByTestId("popover-content").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.SHIFT_TAB);
+		await expect.element(page.getByTestId("last")).toHaveFocus();
 	});
 
 	it("should trap focus and allow Escape to close when only one focusable element exists", async () => {
@@ -292,6 +370,40 @@ describe("Shadow Root", () => {
 			await userEvent.keyboard(kbd.ESCAPE);
 			await vi.waitFor(() => expect(get("content")).toBeNull());
 			await expectFocus("trigger");
+		} finally {
+			unmount(component);
+			host.remove();
+		}
+	});
+
+	it("should not pull focus out of a nested `trapFocus={false}` popover portaled outside the shadow root", async () => {
+		const host = document.body.appendChild(document.createElement("div"));
+		const shadowRoot = host.attachShadow({ mode: "open" });
+		const app = shadowRoot.appendChild(document.createElement("div"));
+		const portalTo = shadowRoot.appendChild(document.createElement("div"));
+		const component = mount(DialogShadowRootTest, {
+			target: app,
+			props: { portalTo, withPopover: true },
+		});
+		const get = (id: string) => shadowRoot.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+		try {
+			get("trigger")!.focus();
+			await userEvent.keyboard(kbd.ENTER);
+			await vi.waitFor(() => expect(shadowRoot.activeElement).toBe(get("first")));
+
+			get("popover-trigger")!.click();
+			const inPopover = await vi.waitFor(() => {
+				const el = document.querySelector<HTMLElement>('[data-testid="in-popover"]');
+				expect(el).not.toBeNull();
+				return el!;
+			});
+			inPopover.focus();
+			await new Promise((r) => requestAnimationFrame(r));
+			await vi.waitFor(() => expect(document.activeElement).toBe(inPopover));
+
+			await userEvent.keyboard(kbd.TAB);
+			await vi.waitFor(() => expect(shadowRoot.activeElement).toBe(get("first")));
 		} finally {
 			unmount(component);
 			host.remove();
@@ -831,6 +943,49 @@ describe("Scroll Lock", () => {
 		expect(await restored).toBe("");
 	});
 
+	describe("preventBodyPointerEvents={false}", () => {
+		async function openPointerTest(overlay: boolean) {
+			await expect.poll(() => document.body.style.pointerEvents).toBe("");
+			await render(DialogBodyPointerTest, { overlay });
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("content"));
+			await waitForDismissibleLayer(page.getByTestId("content"));
+			await expect.poll(() => document.body.style.overflow).toBe("hidden");
+		}
+
+		it("should leave body pointer-events alone when an overlay is rendered", async () => {
+			await openPointerTest(true);
+			await tick();
+			await new Promise((r) => setTimeout(r, 50));
+			expect(document.body.style.pointerEvents).toBe("");
+
+			// the overlay still catches outside interaction
+			await page.getByTestId("overlay").click();
+			await expectNotExists(page.getByTestId("content"));
+		});
+
+		it("should still block body pointer-events without an overlay", async () => {
+			await openPointerTest(false);
+			await expect.poll(() => document.body.style.pointerEvents).toBe("none");
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("content"));
+			await expect.poll(() => document.body.style.pointerEvents).toBe("");
+		});
+
+		it("should block body pointer-events while a menu inside the dialog is open", async () => {
+			await openPointerTest(true);
+			await page.getByTestId("menu-trigger").click();
+			await expectExists(page.getByTestId("menu-content"));
+			await expect.poll(() => document.body.style.pointerEvents).toBe("none");
+
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("menu-content"));
+			await expectExists(page.getByTestId("content"));
+			await expect.poll(() => document.body.style.pointerEvents).toBe("");
+			expect(document.body.style.overflow).toBe("hidden");
+		});
+	});
+
 	it("should restore a single inline overflow axis on body after closing", async () => {
 		// a lock left by the previous test releases on a delay and would reuse its stale snapshot
 		await expect.poll(() => document.body.style.overflow).toBe("");
@@ -875,42 +1030,32 @@ describe("DismissibleLayer teardown (derived_inert / #2080)", () => {
 		};
 	}
 
-	it("should not read the layer ref from pending focus work after unmount", async () => {
-		const t = await open();
-		const content = page.getByTestId("content").element();
-		const layers = (
-			globalThis as {
-				bitsDismissableLayers?: Map<
-					{ opts: { ref: { current: HTMLElement | null } } },
-					unknown
-				>;
-			}
-		).bitsDismissableLayers!;
-		const layer = [...layers.keys()].find((layer) => layer.opts.ref.current === content)!;
-		const originalRef = layer.opts.ref;
-		const readRef = vi.fn(() => originalRef.current);
-		layer.opts.ref = {
-			get current() {
-				return readRef();
-			},
-			set current(value) {
-				originalRef.current = value;
-			},
-		};
+	/** A blur out of the layer is what lets it report the focus outside. */
+	function moveFocusOutside() {
+		page.getByTestId("content").element().dispatchEvent(new FocusEvent("blur"));
+		document.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+	}
 
-		try {
-			content.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-			expect(readRef).toHaveBeenCalled();
-			// Unmount synchronously before the focus handler's afterTick callback runs.
-			t.unmount();
-			expect(layers.has(layer)).toBe(false);
-			readRef.mockClear();
+	it("should report focus moving outside", async () => {
+		const onFocusOutside = vi.fn((event: FocusEvent) => event.preventDefault());
+		await open({ contentProps: { onFocusOutside } });
 
-			await tick();
-			expect(readRef).not.toHaveBeenCalled();
-		} finally {
-			layer.opts.ref = originalRef;
-		}
+		moveFocusOutside();
+		await tick();
+
+		expect(onFocusOutside).toHaveBeenCalledTimes(1);
+	});
+
+	it("should not run pending focus work after unmount", async () => {
+		const onFocusOutside = vi.fn();
+		const t = await open({ contentProps: { onFocusOutside } });
+
+		moveFocusOutside();
+		// Unmount synchronously before the focus handler's afterTick callback runs.
+		t.unmount();
+		await tick();
+
+		expect(onFocusOutside).not.toHaveBeenCalled();
 	});
 
 	it("should not emit derived_inert when unmounted while open", async () => {
@@ -1035,4 +1180,9 @@ describe("Text Selection", () => {
 		expect(bodyUserSelect()).toBe("");
 		pointer("pointerup");
 	});
+});
+
+it("should render content when opened by a descendant's onMount", async () => {
+	await render(DialogOpenOnMountTest);
+	await expectExists(page.getByTestId("content"));
 });

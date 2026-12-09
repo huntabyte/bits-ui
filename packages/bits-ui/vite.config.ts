@@ -1,20 +1,22 @@
 import process from "node:process";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 
 const vitestBrowserConditionPlugin: Plugin = {
 	name: "vite-plugin-vitest-browser-condition",
-	//@ts-expect-error - idk
-	config({ resolve }: { resolve: { conditions: string[] } }) {
-		if (process.env.VITEST) {
-			resolve.conditions.unshift("browser");
+	// client environment only, so `// @vitest-environment node` tests can render with `svelte/server`
+	configEnvironment(name, config) {
+		if (process.env.VITEST && name === "client") {
+			config.resolve ??= {};
+			config.resolve.conditions = ["browser", ...(config.resolve.conditions ?? [])];
 		}
 	},
 };
 
 export default defineConfig({
-	plugins: [vitestBrowserConditionPlugin, sveltekit()],
+	plugins: [vitestBrowserConditionPlugin, sveltekit({ preprocess: [vitePreprocess()] })],
 	test: {
 		include: ["src/**/*.{test,spec}.{js,ts}"],
 		// jest like globals

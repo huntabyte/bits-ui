@@ -18,16 +18,16 @@ import type {
 	BitsMouseEvent,
 	RefAttachment,
 	WithRefOpts,
-} from "$lib/internal/types.js";
+} from "#lib/internal/types.js";
 import {
 	createBitsAttrs,
 	boolToStr,
 	boolToStrTrueOrUndef,
 	boolToEmptyStrOrUndef,
-} from "$lib/internal/attrs.js";
-import { isBrowser, isNumberString } from "$lib/internal/is.js";
-import { kbd } from "$lib/internal/kbd.js";
-import { useId } from "$lib/internal/use-id.js";
+} from "#lib/internal/attrs.js";
+import { isBrowser, isNumberString } from "#lib/internal/is.js";
+import { kbd } from "#lib/internal/kbd.js";
+import { useId } from "#lib/internal/use-id.js";
 import type {
 	TimeSegmentObj,
 	SegmentPart,
@@ -36,13 +36,12 @@ import type {
 	TimeValidator,
 	TimeOnInvalid,
 	EditableTimeSegmentPart,
-} from "$lib/shared/date/types.js";
-import { type TimeFormatter, createTimeFormatter } from "$lib/internal/date-time/formatter.js";
-import { type Announcer, getAnnouncer } from "$lib/internal/date-time/announcer.js";
-import { EDITABLE_TIME_SEGMENT_PARTS } from "$lib/internal/date-time/field/parts.js";
-import { toDate } from "$lib/internal/date-time/utils.js";
+} from "#lib/shared/date/types.js";
+import { type TimeFormatter, createTimeFormatter } from "#lib/internal/date-time/formatter.js";
+import { type Announcer, getAnnouncer } from "#lib/internal/date-time/announcer.js";
+import { EDITABLE_TIME_SEGMENT_PARTS } from "#lib/internal/date-time/field/parts.js";
 
-import type { TimeValue } from "$lib/shared/date/types.js";
+import type { TimeValue } from "#lib/shared/date/types.js";
 import {
 	areAllTimeSegmentsFilled,
 	convertTimeValueToTime,
@@ -54,20 +53,20 @@ import {
 	isTimeBefore,
 	removeTimeDescriptionElement,
 	setTimeDescription,
-} from "$lib/internal/date-time/field/time-helpers.js";
+} from "#lib/internal/date-time/field/time-helpers.js";
 import {
 	getFirstTimeSegment,
 	handleTimeSegmentNavigation,
 	isSegmentNavigationKey,
 	moveToNextTimeSegment,
 	moveToPrevTimeSegment,
-} from "$lib/internal/date-time/field/segments.js";
+} from "#lib/internal/date-time/field/segments.js";
 import {
 	get24HourValueFromTypedHour,
 	getDefaultHourCycle,
 	getTypedHourFrom24HourValue,
 	isAcceptableSegmentKey,
-} from "$lib/internal/date-time/field/helpers.js";
+} from "#lib/internal/date-time/field/helpers.js";
 import type { TimeRangeFieldRootState } from "../time-range-field/time-range-field.svelte.js";
 
 export const timeFieldAttrs = createBitsAttrs({
@@ -174,6 +173,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 	descriptionNode = $state<HTMLElement | null>(null);
 	validationNode = $state<HTMLElement | null>(null);
 	states = initTimeSegmentStates();
+	#segmentClearedValue = false;
 	hourInputDayPeriodHint: TimeSegmentObj["dayPeriod"] = null;
 	dayPeriodNode = $state<HTMLElement | null>(null);
 	name = $state("");
@@ -284,7 +284,11 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 
 		$effect(() => {
 			if (this.value.current === undefined) {
-				this.segmentValues = this.#initializeTimeSegmentValues();
+				if (this.#segmentClearedValue) {
+					this.#segmentClearedValue = false;
+					return;
+				}
+				this.resetSegmentValues();
 			}
 		});
 
@@ -299,6 +303,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 				}
 			}
 		);
+	}
+
+	resetSegmentValues() {
+		this.segmentValues = this.#initializeTimeSegmentValues();
 	}
 
 	#initializeTimeSegmentValues(): TimeSegmentObj {
@@ -388,7 +396,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 				if (this.states.dayPeriod.updating) {
 					return [part, this.states.dayPeriod.updating];
 				} else {
-					return [part, this.formatter.dayPeriod(toDate(this.#toDateValue(value)))];
+					return [part, this.formatter.dayPeriod(value)];
 				}
 			} else if (part === "hour") {
 				if (this.states.hour.updating) {
@@ -540,9 +548,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 					prev.dayPeriod = dayPeriodHint;
 				} else {
 					const dayPeriod = this.formatter.dayPeriod(
-						toDate(
-							this.#toDateValue(this.timeRef.set({ hour: Number.parseInt(next) }))
-						),
+						this.timeRef.set({ hour: Number.parseInt(next) }),
 						this.hourCycle
 					);
 					if (dayPeriod === "AM" || dayPeriod === "PM") {
@@ -571,6 +577,13 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 					timeRef: this.timeRef,
 				})
 			);
+		} else {
+			// only flag the clear when the value actually changes, otherwise the effect
+			// that consumes the flag never runs and it would skip the next external reset
+			if (this.value.current !== undefined) {
+				this.#segmentClearedValue = true;
+			}
+			this.setValue(undefined);
 		}
 	}
 

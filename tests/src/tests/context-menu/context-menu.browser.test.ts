@@ -638,6 +638,7 @@ it("should open nested context menus", async () => {
 	await render(ContextMenuNestedTest);
 	await page.getByTestId("trigger").click({ button: "right" });
 	await expectExists(page.getByTestId("content"));
+	await waitForDismissibleLayer(page.getByTestId("content"));
 	await page.getByTestId("nested-trigger").click({ button: "right" });
 	await expectExists(page.getByTestId("nested-content"));
 	await expectExists(page.getByTestId("content"));
