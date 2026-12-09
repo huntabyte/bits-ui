@@ -16,6 +16,7 @@ import { dateRangePicker } from "./date-range-picker.api.js";
 import { dialog } from "./dialog.api.js";
 import { drawer } from "./drawer.api.js";
 import { dropdownMenu } from "./dropdown-menu.api.js";
+import { input } from "./input.api.js";
 import { label } from "./label.api.js";
 import { linkPreview } from "./link-preview.api.js";
 import { navigationMenu } from "./navigation-menu.api.js";
@@ -32,6 +33,7 @@ import { separator } from "./separator.api.js";
 import { slider } from "./slider.api.js";
 import { switchData } from "./switch.api.js";
 import { tabs } from "./tabs.api.js";
+import { textarea } from "./textarea.api.js";
 import { toggleGroup } from "./toggle-group.api.js";
 import { toggle } from "./toggle.api.js";
 import { toolbar } from "./toolbar.api.js";
@@ -63,6 +65,7 @@ export const bits = [
 	"dialog",
 	"drawer",
 	"dropdown-menu",
+	"input",
 	"label",
 	"link-preview",
 	"menubar",
@@ -81,6 +84,7 @@ export const bits = [
 	"slider",
 	"switch",
 	"tabs",
+	"textarea",
 	"time-field",
 	"time-range-field",
 	"toggle",
@@ -116,6 +120,7 @@ export const apiSchemas: Record<Bit, APISchema[]> = {
 	dialog,
 	drawer,
 	"dropdown-menu": dropdownMenu,
+	input,
 	label,
 	"link-preview": linkPreview,
 	menubar,
@@ -134,6 +139,7 @@ export const apiSchemas: Record<Bit, APISchema[]> = {
 	slider,
 	switch: switchData,
 	tabs,
+	textarea,
 	"time-field": timeField,
 	"time-range-field": timeRangeField,
 	toggle,

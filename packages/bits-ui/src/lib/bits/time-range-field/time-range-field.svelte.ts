@@ -133,6 +133,10 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 				} else if (value.start === undefined && value.end === undefined) {
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
+					// start/end may already be `undefined` while segments are partially
+					// filled, so the fields' own value watchers won't reset them
+					this.startFieldState?.resetSegmentValues();
+					this.endFieldState?.resetSegmentValues();
 				}
 			}
 		);
@@ -316,6 +320,8 @@ export class TimeRangeFieldInputState {
 			},
 			root
 		);
+		if (type === "start") root.startFieldState = fieldState;
+		else root.endFieldState = fieldState;
 
 		return new TimeFieldInputState({ name: opts.name, id: opts.id, ref: opts.ref }, fieldState);
 	}

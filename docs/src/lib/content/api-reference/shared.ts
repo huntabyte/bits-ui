@@ -72,6 +72,7 @@ type ElementKind =
 	| "HTMLHeadingElement"
 	| "HTMLImageElement"
 	| "HTMLInputElement"
+	| "HTMLTextAreaElement"
 	| "HTMLUListElement"
 	| "HTMLLiElement"
 	| "HTMLNavElement"

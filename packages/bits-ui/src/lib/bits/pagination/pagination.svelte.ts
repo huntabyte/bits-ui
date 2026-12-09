@@ -11,7 +11,9 @@ import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getElemDirection } from "#lib/internal/locale.js";
 import { kbd } from "#lib/internal/kbd.js";
 import { getDirectionalKeys } from "#lib/internal/get-directional-keys.js";
+import { isDisabledElement } from "#lib/internal/is.js";
 import { type Orientation, useId } from "#lib/shared/index.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const paginationAttrs = createBitsAttrs({
 	component: "pagination",
@@ -62,6 +64,28 @@ export class PaginationRootState {
 	constructor(opts: PaginationRootStateOpts) {
 		this.opts = opts;
 		this.attachment = attachRef(this.opts.ref);
+
+		registerBitAgent(this, {
+			component: "pagination",
+			getElements: () => [this.opts.ref.current],
+			getState: () => ({
+				page: this.opts.page.current,
+				pageCount: this.totalPages,
+			}),
+			actions: {
+				setPage: (page: unknown) => {
+					const num = Number(page);
+					if (!Number.isInteger(num) || num < 1 || num > this.totalPages) {
+						throw new Error(
+							`Page must be an integer between 1 and ${this.totalPages}.`
+						);
+					}
+					this.setPage(num);
+				},
+				next: () => this.nextPage(),
+				previous: () => this.prevPage(),
+			},
+		});
 	}
 
 	setPage(page: number) {
@@ -142,6 +166,7 @@ export class PaginationPageState {
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.key === kbd.SPACE || e.key === kbd.ENTER) {
 			e.preventDefault();
+			if (this.opts.disabled.current) return;
 			this.root.setPage(this.opts.page.current.value);
 		} else {
 			handleTriggerKeydown(e, this.opts.ref.current, this.root);
@@ -152,10 +177,10 @@ export class PaginationPageState {
 		() =>
 			({
 				id: this.opts.id.current,
-				"aria-label": `Page ${this.opts.page.current.value}`,
 				"data-value": `${this.opts.page.current.value}`,
 				"data-selected": this.#isSelected ? "" : undefined,
 				[paginationAttrs.page]: "",
+				disabled: this.opts.disabled.current,
 				//
 				onclick: this.onclick,
 				onkeydown: this.onkeydown,
@@ -253,17 +278,18 @@ function handleTriggerKeydown(
 	root: PaginationRootState
 ) {
 	if (!node || !root.opts.ref.current) return;
-	const items = root.getPageTriggerNodes();
+	const triggers = root.getPageTriggerNodes();
 	const nextButton = root.getButtonNode("next");
 	const prevButton = root.getButtonNode("prev");
 
 	if (prevButton) {
-		items.unshift(prevButton);
+		triggers.unshift(prevButton);
 	}
 	if (nextButton) {
-		items.push(nextButton);
+		triggers.push(nextButton);
 	}
 
+	const items = triggers.filter((trigger) => trigger === node || !isDisabledElement(trigger));
 	const currentIndex = items.indexOf(node);
 
 	const dir = getElemDirection(root.opts.ref.current);

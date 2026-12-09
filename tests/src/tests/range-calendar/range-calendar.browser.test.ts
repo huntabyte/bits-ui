@@ -1068,6 +1068,24 @@ describe("excludeDisabled functionality", () => {
 	});
 });
 
+describe("prev/next button aria-label", () => {
+	it("should default the `aria-label`", async () => {
+		const t = await setup({ value: calendarDateRange });
+		await expect.element(t.prevButton).toHaveAttribute("aria-label", "Previous");
+		await expect.element(t.nextButton).toHaveAttribute("aria-label", "Next");
+	});
+
+	it("should respect a user-supplied `aria-label`", async () => {
+		const t = await setup({
+			value: calendarDateRange,
+			prevLabel: "Previous month",
+			nextLabel: "Next month",
+		});
+		await expect.element(t.prevButton).toHaveAttribute("aria-label", "Previous month");
+		await expect.element(t.nextButton).toHaveAttribute("aria-label", "Next month");
+	});
+});
+
 describe("tabbable day", () => {
 	it("should keep a day tabbable when Next lands the placeholder on a disabled day", async () => {
 		const t = await setup({

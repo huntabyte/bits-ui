@@ -14,6 +14,7 @@
 		type = "button",
 		ref = $bindable(null),
 		disabled = false,
+		"aria-label": ariaLabel,
 		...restProps
 	}: PaginationPageProps = $props();
 
@@ -27,7 +28,12 @@
 		disabled: boxWith(() => Boolean(disabled)),
 	});
 
-	const mergedProps = $derived(mergeProps(restProps, pageState.props, { type }));
+	const mergedProps = $derived(
+		mergeProps(restProps, pageState.props, {
+			type,
+			"aria-label": ariaLabel ?? `Page ${page.value}`,
+		})
+	);
 </script>
 
 {#if child}

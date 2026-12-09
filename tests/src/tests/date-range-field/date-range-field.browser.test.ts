@@ -419,3 +419,18 @@ it("should keep PM when pressing Backspace on the hour", async () => {
 	await expect.element(t.dayPeriod).toMatchTextContent("PM");
 	await expect.element(t.value).toMatchTextContent("2026-03-11T13:30");
 });
+
+it("should reset partially entered segments when the value is reset externally", async () => {
+	const { start, end } = await setup();
+
+	await start.month.click();
+	await userEvent.keyboard("10");
+	await end.month.click();
+	await userEvent.keyboard("11");
+	await expect.element(start.month).toHaveTextContent("10");
+	await expect.element(end.month).toHaveTextContent("11");
+
+	await page.getByTestId("reset").click();
+	await expect.element(start.month).toHaveTextContent("mm");
+	await expect.element(end.month).toHaveTextContent("mm");
+});

@@ -17,6 +17,8 @@ import type { HTMLInputAttributes } from "svelte/elements";
 import type { Orientation } from "#lib/shared/index.js";
 import { kbd } from "#lib/internal/kbd.js";
 import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
+import { cssEscape } from "#lib/internal/css-escape.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const radioGroupAttrs = createBitsAttrs({
 	component: "radio-group",
@@ -63,6 +65,44 @@ export class RadioGroupRootState {
 			rootAttr: radioGroupAttrs.root,
 			loop: this.opts.loop,
 			orientation: this.opts.orientation,
+		});
+
+		registerBitAgent(this, {
+			component: "radio-group",
+			closed: true,
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current || this.opts.readonly.current,
+			getState: () => ({
+				value: this.opts.value.current,
+				...(this.opts.required.current ? { required: true } : {}),
+			}),
+			getItems: () => {
+				const root = this.opts.ref.current;
+				if (!root) return [];
+				const doc = root.ownerDocument;
+				return Array.from(
+					root.querySelectorAll<HTMLElement>(radioGroupAttrs.selector("item"))
+				).map((el) => {
+					const val = el.getAttribute("data-value") ?? "";
+					const labelFor = el.id
+						? doc.querySelector<HTMLElement>(`label[for="${cssEscape(el.id)}"]`)
+						: null;
+					const enclosingLabel = el.closest("label");
+					return {
+						value: val,
+						label: el.getAttribute("aria-label")?.trim() || undefined,
+						element: el,
+						labelElement: labelFor ?? enclosingLabel ?? el,
+						...(el.hasAttribute("data-disabled") ? { disabled: true } : {}),
+					};
+				});
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current || this.opts.readonly.current) return;
+					this.setValue(String(val ?? ""));
+				},
+			},
 		});
 	}
 

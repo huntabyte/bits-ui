@@ -267,9 +267,16 @@
 			{#each navigation.sidebar as group (group.title)}
 				<Command.Group class="pb-4">
 					<Command.GroupHeading
-						class="px-3 pt-2 pb-2 text-xs font-medium text-foreground-alt"
+						class="flex items-center px-3 pt-2 pb-2 text-xs font-medium text-foreground-alt"
 					>
 						{group.title}
+						{#if group.label}
+							<span
+								class="ml-2 rounded-[4px] bg-[#FCDAFE] px-1.5 py-0.5 text-[0.65rem] leading-none font-semibold tracking-normal text-[#2A266B] normal-case"
+							>
+								{group.label}
+							</span>
+						{/if}
 					</Command.GroupHeading>
 					<Command.GroupItems>
 						{#if group.title === "Overview"}

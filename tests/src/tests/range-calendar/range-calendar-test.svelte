@@ -1,11 +1,15 @@
 <script lang="ts" module>
 	import { RangeCalendar, type WithoutChildrenOrChild } from "bits-ui";
 
-	export type RangeCalendarTestProps = WithoutChildrenOrChild<RangeCalendar.RootProps>;
+	export type RangeCalendarTestProps = WithoutChildrenOrChild<RangeCalendar.RootProps> & {
+		prevLabel?: string;
+		nextLabel?: string;
+	};
 </script>
 
 <script lang="ts">
-	let { placeholder, value, ...restProps }: RangeCalendarTestProps = $props();
+	let { placeholder, value, prevLabel, nextLabel, ...restProps }: RangeCalendarTestProps =
+		$props();
 
 	function clear() {
 		value = {
@@ -22,9 +26,13 @@
 	<RangeCalendar.Root bind:placeholder bind:value {...restProps} data-testid="calendar">
 		{#snippet children({ months, weekdays })}
 			<RangeCalendar.Header data-testid="header">
-				<RangeCalendar.PrevButton data-testid="prev-button">Prev</RangeCalendar.PrevButton>
+				<RangeCalendar.PrevButton data-testid="prev-button" aria-label={prevLabel}
+					>Prev</RangeCalendar.PrevButton
+				>
 				<RangeCalendar.Heading data-testid="heading" />
-				<RangeCalendar.NextButton data-testid="next-button">Next</RangeCalendar.NextButton>
+				<RangeCalendar.NextButton data-testid="next-button" aria-label={nextLabel}
+					>Next</RangeCalendar.NextButton
+				>
 			</RangeCalendar.Header>
 			<div>
 				{#each months as month, i (i)}

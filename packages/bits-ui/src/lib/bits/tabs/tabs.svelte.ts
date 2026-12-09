@@ -18,6 +18,7 @@ import type {
 } from "#lib/internal/types.js";
 import type { Orientation } from "#lib/shared/index.js";
 import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const tabsAttrs = createBitsAttrs({
 	component: "tabs",
@@ -61,6 +62,59 @@ export class TabsRootState {
 			rootNode: this.opts.ref,
 			loop: this.opts.loop,
 			orientation: this.opts.orientation,
+		});
+
+		registerBitAgent(this, {
+			component: "tabs",
+			closed: true,
+			reveals: true,
+			getElements: () => {
+				const root = this.opts.ref.current;
+				const list = root?.querySelector<HTMLElement>(tabsAttrs.selector("list"));
+				return [list, root];
+			},
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ value: this.opts.value.current }),
+			getItems: () => {
+				const doc = this.opts.ref.current?.ownerDocument;
+				if (!doc) return [];
+				return [...this.valueToTriggerId.entries()].map(([value, id]) => {
+					const el = doc.getElementById(id);
+					return {
+						value,
+						element: el,
+						...(el?.hasAttribute("data-disabled") ? { disabled: true } : {}),
+					};
+				});
+			},
+			reveal: {
+				getCandidates: () => {
+					const doc = this.opts.ref.current?.ownerDocument;
+					if (!doc) return [];
+					return [...this.valueToTriggerId.entries()]
+						.filter(([value]) => value !== this.opts.value.current)
+						.map(([value, id]) => ({
+							key: value,
+							element: doc.getElementById(id),
+						}))
+						.filter((c) => !c.element?.hasAttribute("data-disabled"));
+				},
+				save: () => this.opts.value.current,
+				open: (key) => {
+					if (!this.opts.disabled.current) {
+						this.setValue(key);
+					}
+				},
+				restore: (saved) => {
+					this.setValue(String(saved ?? ""));
+				},
+			},
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.setValue(String(val ?? ""));
+				},
+			},
 		});
 	}
 

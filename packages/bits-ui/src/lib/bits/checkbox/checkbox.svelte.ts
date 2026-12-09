@@ -18,6 +18,7 @@ import {
 import { kbd } from "#lib/internal/kbd.js";
 import { arraysAreEqual } from "#lib/internal/arrays.js";
 import { isHTMLElement } from "#lib/internal/is.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const checkboxAttrs = createBitsAttrs({
 	component: "checkbox",
@@ -193,6 +194,34 @@ export class CheckboxRootState {
 				}
 			}
 		);
+
+		registerBitAgent(this, {
+			component: "checkbox",
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.trueDisabled || this.trueReadonly,
+			getState: () => ({
+				checked: this.opts.indeterminate.current
+					? "indeterminate"
+					: this.opts.checked.current,
+				...(this.trueRequired ? { required: true } : {}),
+			}),
+			actions: {
+				setChecked: (checked: unknown) => {
+					if (this.trueDisabled || this.trueReadonly) return;
+					if (checked === "indeterminate") {
+						this.opts.indeterminate.current = true;
+						this.opts.checked.current = false;
+					} else {
+						this.opts.indeterminate.current = false;
+						this.opts.checked.current = Boolean(checked);
+					}
+				},
+				toggle: () => {
+					if (this.trueDisabled || this.trueReadonly) return;
+					this.#toggle();
+				},
+			},
+		});
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {

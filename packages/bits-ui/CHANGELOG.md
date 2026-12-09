@@ -1,5 +1,25 @@
 # bits-ui
 
+## 2.24.0
+
+### Minor Changes
+
+- Add an `onToolCall` lifecycle hook (and `AgentToolCallEvent` type) to `createAgent()`, `composeAgents()`, and `registerTools()` in `bits-ui/experimental/agent`. It fires on `"start"`, `"end"`, and `"error"` for `snapshot`, `query`, and `act` calls with the invocation `source` (`"agent"` or `"webmcp"`) and an `abort()` callback, making it straightforward to render an active-control indicator and "Stop" button whenever an agent is driving the page. ([#2322](https://github.com/huntabyte/bits-ui/pull/2322))
+
+## 2.23.0
+
+### Minor Changes
+
+- feat(Calendar, DatePicker): add `headingLevel` to set the `aria-level` of the hidden calendar heading ([#2318](https://github.com/huntabyte/bits-ui/pull/2318))
+
+- feat: add experimental `bits-ui/experimental/agent` subpath export (`createAgent`, `composeAgents`, `registerTools`, `registerAgentControl`, `isWebMCPSupported`, `agentTools`) so AI agents and WebMCP browsers can inspect and drive Bits UI components directly through component state with fail-closed `allow` gates, `data-agent-*` attributes, and per-instance customization options. ([#2320](https://github.com/huntabyte/bits-ui/pull/2320))
+
+- feat: add `Input` and `Textarea` primitives so form fields can register directly with the agent bridge through Svelte reactive state (working even when `includeNative: false`, such as when colocating with UI SDK) while sharing Bits UI's `data-filled`, `data-disabled`, `data-readonly`, `data-required`, `ref`, and `child` snippet conventions. Plain native `<input>` and `<textarea>` elements continue to work automatically when `includeNative: true` (the default). ([#2320](https://github.com/huntabyte/bits-ui/pull/2320))
+
+### Patch Changes
+
+- fix(Tooltip): close an open tooltip when `Tooltip.Root` or `Tooltip.Provider` becomes `disabled` ([#2315](https://github.com/huntabyte/bits-ui/pull/2315))
+
 ## 2.22.0
 
 ### Minor Changes

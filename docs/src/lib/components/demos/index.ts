@@ -49,6 +49,7 @@ export { default as DrawerDemoUncontained } from "./drawer-demo-uncontained.svel
 export { default as DropdownMenuDemo } from "./dropdown-menu-demo.svelte";
 export { default as DropdownMenuDemoNested } from "./dropdown-menu-demo-nested.svelte";
 export { default as DropdownMenuDemoTransition } from "./dropdown-menu-demo-transition.svelte";
+export { default as InputDemo } from "./input-demo.svelte";
 export { default as LabelDemo } from "./label-demo.svelte";
 export { default as LinkPreviewDemo } from "./link-preview-demo.svelte";
 export { default as LinkPreviewDemoTransition } from "./link-preview-demo-transition.svelte";
@@ -90,6 +91,7 @@ export { default as SliderDemoTicks } from "./slider-demo-ticks.svelte";
 export { default as SwitchDemo } from "./switch-demo.svelte";
 export { default as SwitchDemoCustom } from "./switch-demo-custom.svelte";
 export { default as TabsDemo } from "./tabs-demo.svelte";
+export { default as TextareaDemo } from "./textarea-demo.svelte";
 export { default as TimeFieldDemo } from "./time-field-demo.svelte";
 export { default as ToggleDemo } from "./toggle-demo.svelte";
 export { default as ToggleGroupDemo } from "./toggle-group-demo.svelte";
