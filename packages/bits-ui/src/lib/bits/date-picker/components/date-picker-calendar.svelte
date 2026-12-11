@@ -26,6 +26,7 @@
 		calendarLabel: datePickerRootState.opts.calendarLabel,
 		headingLevel: datePickerRootState.opts.headingLevel,
 		fixedWeeks: datePickerRootState.opts.fixedWeeks,
+		showWeekNumbers: datePickerRootState.opts.showWeekNumbers,
 		isDateDisabled: datePickerRootState.opts.isDateDisabled,
 		isDateUnavailable: datePickerRootState.opts.isDateUnavailable,
 		locale: datePickerRootState.opts.locale,
