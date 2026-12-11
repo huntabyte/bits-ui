@@ -37,6 +37,24 @@ describe("Rendering Behavior", () => {
 		await expect.element(fallback).toBeVisible();
 	});
 
+	it("shows the fallback when a loaded image is replaced by a broken image", async () => {
+		const src =
+			"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+		const view = await render(AvatarTest, { src });
+		const root = page.getByTestId("root");
+		const image = page.getByTestId("image");
+		const fallback = page.getByTestId("fallback");
+		await expect.element(root).toHaveAttribute("data-status", "loaded");
+		await expect.element(image).toBeVisible();
+		await expect.element(fallback).not.toBeVisible();
+
+		await view.rerender({ src: "data:image/png;base64,AA==" });
+
+		await expect.element(root).toHaveAttribute("data-status", "error");
+		await expect.element(image).not.toBeVisible();
+		await expect.element(fallback).toBeVisible();
+	});
+
 	it("should remove the avatar when the src is removed", async () => {
 		await setup({ src });
 		const avatar = page.getByAltText("huntabyte");
@@ -107,6 +125,16 @@ describe("Image load cleanup", () => {
 			await view.unmount();
 		}
 	);
+
+	it("does not check replacement sources when loading was explicitly skipped", async () => {
+		const view = await render(AvatarTest, { src: "first.png", loadingStatus: "loaded" });
+
+		await view.rerender({ src: "replacement.png" });
+
+		expect(images).toHaveLength(0);
+		await expect.element(page.getByTestId("root")).toHaveAttribute("data-status", "loaded");
+		await view.unmount();
+	});
 
 	it("cancels a pending display delay when src changes", async () => {
 		const onLoadingStatusChange = vi.fn();
