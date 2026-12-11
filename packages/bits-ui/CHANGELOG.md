@@ -1,5 +1,33 @@
 # bits-ui
 
+## 2.24.1
+
+### Patch Changes
+
+- fix(Avatar): recheck replacement sources and show the fallback if they fail to load ([#2339](https://github.com/huntabyte/bits-ui/pull/2339))
+
+- fix(Calendar, RangeCalendar): respect a user-supplied `aria-label` on `NextButton` and `PrevButton` ([#2334](https://github.com/huntabyte/bits-ui/pull/2334))
+
+- fix(Combobox): require a selection before submitting a required multiple combobox ([#2336](https://github.com/huntabyte/bits-ui/pull/2336))
+
+- fix(FocusScope): keep a parent scope's focus trap active while a non-trapping scope (e.g. a `Popover` with `trapFocus={false}`, menu, or tooltip) is open inside it ([#2331](https://github.com/huntabyte/bits-ui/pull/2331))
+
+- fix(Menu): use `textValue` for typeahead on `Item`, `CheckboxItem`, `RadioItem` and `SubTrigger` (it was ignored and typeahead always matched the text content) ([#2333](https://github.com/huntabyte/bits-ui/pull/2333))
+
+- fix(Pagination): expose `{ start: 0, end: 0 }` as the range when `count` is `0` ([#2337](https://github.com/huntabyte/bits-ui/pull/2337))
+
+- fix(Pagination): skip disabled buttons when moving focus with the keyboard ([#2329](https://github.com/huntabyte/bits-ui/pull/2329))
+
+- fix(Pagination): apply `disabled` to `Pagination.Page` so disabled pages can't be focused, selected with Enter/Space, or reached with arrow keys ([#2330](https://github.com/huntabyte/bits-ui/pull/2330))
+
+- fix(Pagination): honor custom `aria-label` values on page buttons ([#2332](https://github.com/huntabyte/bits-ui/pull/2332))
+
+- fix(TimeRangeField, DateRangeField): reset partially entered segments when `value` is set to `{ start: undefined, end: undefined }` ([#2326](https://github.com/huntabyte/bits-ui/pull/2326))
+
+- fix(Slider): start steps at `min` and keep them within `max` when `min`, `max`, and `step` are short decimals ([#2321](https://github.com/huntabyte/bits-ui/pull/2321))
+
+- fix(TimeField): clear the bound value when a segment is cleared with Backspace instead of keeping the last complete time ([#2327](https://github.com/huntabyte/bits-ui/pull/2327))
+
 ## 2.24.0
 
 ### Minor Changes
