@@ -913,6 +913,27 @@ describe("combobox - multiple", () => {
 		await expectSelected(item2);
 	});
 
+	it("should block form submission without a selection when required", async () => {
+		const submit = vi.fn();
+		const t = await setupMultiple({
+			required: true,
+			onFormSubmit: (data) => submit(data.getAll("test")),
+		});
+
+		await t.submit.click();
+		expect(submit).not.toHaveBeenCalled();
+		await expect.element(t.input).toHaveFocus();
+
+		await t.trigger.click();
+		await page.getByRole("option", { name: "B" }).click();
+		await t.submit.click();
+		expect(submit).toHaveBeenCalledExactlyOnceWith(["2"]);
+
+		await t.valueBinding.click();
+		await t.submit.click();
+		expect(submit).toHaveBeenCalledTimes(1);
+	});
+
 	it("should submit an empty array when the user submits the form without selecting any items", async () => {
 		let submittedValues: string[] | undefined;
 		const t = await setupMultiple({
