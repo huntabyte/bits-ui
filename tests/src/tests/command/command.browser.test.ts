@@ -7,6 +7,7 @@ import CommandTest from "./command-test.svelte";
 import CommandRerenderTest from "./command-rerender-test.svelte";
 import CommandFlatScrollTest from "./command-flat-scroll-test.svelte";
 import CommandScrollTest from "./command-scroll-test.svelte";
+import CommandReplaceItemsTest from "./command-replace-items-test.svelte";
 import { expectExists, expectNotExists } from "../browser-utils";
 
 const kbd = getTestKbd();
@@ -206,4 +207,26 @@ it("should scroll the first item of a group into view along with its heading", a
 	await expect.element(calendar).toHaveAttribute("data-selected");
 	await expect.poll(() => isInView(calendar.element() as HTMLElement)).toBe(true);
 	await expect.poll(() => isInView(heading)).toBe(true);
+});
+
+it("selects a live replacement when the selected item is removed", async () => {
+	await render(CommandReplaceItemsTest);
+	const input = page.getByTestId("input");
+	await expect.element(page.getByTestId("previous")).toHaveAttribute("data-selected");
+	await userEvent.click(page.getByRole("button", { name: "Replace items" }));
+	await expect.element(page.getByTestId("next")).toHaveAttribute("data-selected");
+	await expect.element(page.getByTestId("selected-value")).toHaveTextContent("next");
+	await expect
+		.element(input)
+		.toHaveAttribute("aria-activedescendant", page.getByTestId("next").element().id);
+});
+
+it("clears the active descendant when only disabled replacements remain", async () => {
+	await render(CommandReplaceItemsTest, { disabledReplacement: true });
+	const input = page.getByTestId("input");
+	await expect.element(page.getByTestId("previous")).toHaveAttribute("data-selected");
+	await userEvent.click(page.getByRole("button", { name: "Replace items" }));
+	await expect.element(page.getByTestId("next")).toHaveAttribute("aria-disabled", "true");
+	await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+	await expect.element(page.getByTestId("selected-value")).toHaveTextContent("");
 });

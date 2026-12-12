@@ -368,7 +368,7 @@ export class CommandRootState {
 	}
 
 	#selectFirstItemIfValueMissing(value: string): void {
-		afterTick(() => {
+		this.#afterTick(() => {
 			if (this._commandState.value !== value) return;
 
 			const selectedItemExists = this.getValidItems().some(
@@ -753,19 +753,14 @@ export class CommandRootState {
 
 		this.#scheduleUpdate();
 		return () => {
-			const selectedItem = this.#getSelectedItem();
+			const selectedValue = this.#isDestroyed ? undefined : this.opts.value.current;
 			this.allItems.delete(id);
 			this.commandState.filtered.items.delete(id);
 
 			this.#filterItems();
 
-			if (selectedItem?.getAttribute("id") === id) {
-				const selectedValue = selectedItem.getAttribute(COMMAND_VALUE_ATTR);
-				if (selectedValue) {
-					this.#selectFirstItemIfValueMissing(selectedValue);
-				} else {
-					this.#selectFirstItem();
-				}
+			if (selectedValue === id) {
+				this.#selectFirstItemIfValueMissing(selectedValue);
 			}
 
 			this.#scheduleUpdate();
