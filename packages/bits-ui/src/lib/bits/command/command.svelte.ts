@@ -526,53 +526,61 @@ export class CommandRootState {
 		return selectedNode;
 	}
 
-	/**
-	 * Scrolls selected item into view.
-	 * Special handling for first items in groups.
-	 */
+	// Native scrollIntoView also scrolls the page when a floating layer is still
+	// being measured offscreen. Only scroll containers inside this Command.
+	#scrollIntoView(node: HTMLElement) {
+		const root = this.opts.ref.current;
+		if (!root) return;
+
+		for (
+			let parent = node.parentElement;
+			parent && parent !== root.parentElement;
+			parent = parent.parentElement
+		) {
+			const overflowX = parent.scrollWidth > parent.clientWidth;
+			const overflowY = parent.scrollHeight > parent.clientHeight;
+			if (!overflowX && !overflowY) continue;
+
+			const style = getWindow(parent).getComputedStyle(parent);
+			const rect = node.getBoundingClientRect();
+			const bounds = parent.getBoundingClientRect();
+			if (overflowY && (style.overflowY === "auto" || style.overflowY === "scroll")) {
+				const top = bounds.top + parent.clientTop;
+				const start = top + (parseFloat(style.scrollPaddingTop) || 0);
+				const end =
+					top + parent.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0);
+				if (rect.top < start) parent.scrollTop += rect.top - start;
+				else if (rect.bottom > end) parent.scrollTop += rect.bottom - end;
+			}
+			if (overflowX && (style.overflowX === "auto" || style.overflowX === "scroll")) {
+				const left = bounds.left + parent.clientLeft;
+				const start = left + (parseFloat(style.scrollPaddingLeft) || 0);
+				const end = left + parent.clientWidth - (parseFloat(style.scrollPaddingRight) || 0);
+				if (rect.left < start) parent.scrollLeft += rect.left - start;
+				else if (rect.right > end) parent.scrollLeft += rect.right - end;
+			}
+		}
+	}
+
 	#scrollSelectedIntoView(): void {
 		this.#afterTick(() => {
 			const item = this.#getSelectedItem();
 			if (!item) return;
+
+			this.#scrollIntoView(item);
+
 			const grandparent = item.parentElement?.parentElement;
 			if (!grandparent) return;
+			const firstInGroup = this.isGrid
+				? this.#itemIsFirstRowOfGroup(item)
+				: (getFirstNonCommentChild(grandparent) as HTMLElement | null)?.dataset?.value ===
+					item.dataset.value;
+			if (!firstInGroup) return;
 
-			if (this.isGrid) {
-				const isFirstRowOfGroup = this.#itemIsFirstRowOfGroup(item);
-
-				// ensure item is visible
-				item.scrollIntoView({ block: "nearest" });
-
-				if (isFirstRowOfGroup) {
-					const closestGroupHeader = item
-						?.closest(COMMAND_GROUP_SELECTOR)
-						?.querySelector(COMMAND_GROUP_HEADING_SELECTOR);
-					closestGroupHeader?.scrollIntoView({ block: "nearest" });
-
-					return;
-				}
-			} else {
-				const firstChildOfParent = getFirstNonCommentChild(
-					grandparent
-				) as HTMLElement | null;
-
-				if (
-					firstChildOfParent &&
-					firstChildOfParent.dataset?.value === item.dataset?.value
-				) {
-					const closestGroupHeader = item
-						?.closest(COMMAND_GROUP_SELECTOR)
-						?.querySelector(COMMAND_GROUP_HEADING_SELECTOR);
-
-					if (closestGroupHeader) {
-						item.scrollIntoView({ block: "nearest" });
-						closestGroupHeader.scrollIntoView({ block: "nearest" });
-						return;
-					}
-				}
-			}
-
-			item.scrollIntoView({ block: "nearest" });
+			const heading = item
+				.closest(COMMAND_GROUP_SELECTOR)
+				?.querySelector<HTMLElement>(COMMAND_GROUP_HEADING_SELECTOR);
+			if (heading) this.#scrollIntoView(heading);
 		});
 	}
 

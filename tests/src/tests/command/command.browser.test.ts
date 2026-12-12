@@ -179,6 +179,20 @@ it("should scroll the first item back into view when there are no groups", async
 	await expect.poll(() => viewport.scrollTop).toBe(0);
 });
 
+it("scrolls a horizontal viewport when navigating to the last item", async () => {
+	await render(CommandFlatScrollTest);
+	const viewport = page.getByTestId("viewport").element() as HTMLElement;
+	viewport.style.cssText = "display: flex; width: 120px; overflow-x: auto; white-space: nowrap;";
+	(page.getByTestId("input").element() as HTMLElement).focus();
+
+	await userEvent.keyboard(kbd.END);
+	const last = page.getByText("Item 9");
+	await expect.element(last).toHaveAttribute("data-selected");
+	await expect
+		.poll(() => last.element().getBoundingClientRect().right)
+		.toBeLessThanOrEqual(viewport.getBoundingClientRect().right + 1);
+});
+
 it("should scroll the first item of a group into view along with its heading", async () => {
 	await render(CommandScrollTest);
 	const viewport = page.getByTestId("viewport").element() as HTMLElement;
