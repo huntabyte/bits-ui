@@ -106,6 +106,7 @@ export class CommandRootState {
 	#updateScheduled = false;
 	#isInitialMount = true;
 	#isDestroyed = false;
+	#externalResultsObserver: MutationObserver | undefined;
 	sortAfterTick = false;
 	sortAndFilterAfterTick = false;
 	allItems = new Set<string>();
@@ -161,6 +162,11 @@ export class CommandRootState {
 		this._commandState[key] = value;
 
 		if (key === "search") {
+			this.#stopObservingExternalResults();
+			if (!this.#isInitialMount && !this.opts.shouldFilter.current) {
+				this.#observeExternalResults();
+			}
+
 			// Filter synchronously before emitting back to children
 			this.#filterItems();
 			this.#sort({ forceSelectFirst: !this.#isInitialMount });
@@ -183,7 +189,14 @@ export class CommandRootState {
 		this.onkeydown = this.onkeydown.bind(this);
 		onDestroyEffect(() => {
 			this.#isDestroyed = true;
+			this.#stopObservingExternalResults();
 		});
+		watch(
+			() => this.opts.shouldFilter.current,
+			(shouldFilter) => {
+				if (shouldFilter) this.#stopObservingExternalResults();
+			}
+		);
 
 		registerBitAgent(this, {
 			component: "command",
@@ -336,12 +349,55 @@ export class CommandRootState {
 		this.#selectFirstItem();
 	}
 
+	#stopObservingExternalResults(): void {
+		this.#externalResultsObserver?.disconnect();
+		this.#externalResultsObserver = undefined;
+	}
+
+	#observeExternalResults(): void {
+		const root = this.opts.ref.current;
+		if (!root) return;
+
+		const firstValue = () =>
+			root.querySelector(COMMAND_VALID_ITEM_SELECTOR)?.getAttribute(COMMAND_VALUE_ATTR) ?? "";
+		let previousFirstValue = firstValue();
+
+		// The consumer can render new results after our normal next-tick selection.
+		// Follow the first result until the user or a controlled value takes over.
+		this.#externalResultsObserver = new MutationObserver(() => {
+			if (
+				this.opts.shouldFilter.current ||
+				this.opts.ref.current !== root ||
+				this.opts.value.current !== this._commandState.value
+			) {
+				this.#stopObservingExternalResults();
+				return;
+			}
+
+			const value = firstValue();
+			if (value === previousFirstValue) return;
+			previousFirstValue = value;
+			this.#setValue(value);
+		});
+		this.#externalResultsObserver.observe(root, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: [COMMAND_VALUE_ATTR, "aria-disabled"],
+		});
+	}
+
 	/**
 	 * Sets current value and triggers re-render if cleared.
 	 *
 	 * @param value - New value to set
 	 */
 	setValue(value: string, opts?: boolean) {
+		this.#stopObservingExternalResults();
+		this.#setValue(value, opts);
+	}
+
+	#setValue(value: string, opts?: boolean) {
 		if (value !== this.opts.value.current && value === "") {
 			this.#afterTick(() => {
 				this.key++;
@@ -362,7 +418,7 @@ export class CommandRootState {
 			const value = item?.getAttribute(COMMAND_VALUE_ATTR);
 			const shouldPreventScroll =
 				this.#isInitialMount && this.opts.disableInitialScroll.current;
-			this.setValue(value ?? "", shouldPreventScroll);
+			this.#setValue(value ?? "", shouldPreventScroll);
 			this.#isInitialMount = false;
 		});
 	}
