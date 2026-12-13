@@ -8,6 +8,7 @@ import CommandRerenderTest from "./command-rerender-test.svelte";
 import CommandFlatScrollTest from "./command-flat-scroll-test.svelte";
 import CommandScrollTest from "./command-scroll-test.svelte";
 import CommandReplaceItemsTest from "./command-replace-items-test.svelte";
+import CommandReorderTest from "./command-reorder-test.svelte";
 import { expectExists, expectNotExists } from "../browser-utils";
 
 const kbd = getTestKbd();
@@ -229,4 +230,24 @@ it("clears the active descendant when only disabled replacements remain", async 
 	await expect.element(page.getByTestId("next")).toHaveAttribute("aria-disabled", "true");
 	await expect.element(input).not.toHaveAttribute("aria-activedescendant");
 	await expect.element(page.getByTestId("selected-value")).toHaveTextContent("");
+});
+
+it("keeps the active descendant on the selected item when an unkeyed list reorders", async () => {
+	await render(CommandReorderTest);
+	const input = page.getByTestId("input");
+	await input.click();
+	await userEvent.keyboard(kbd.ARROW_DOWN);
+	await userEvent.keyboard(kbd.ARROW_DOWN);
+	await userEvent.keyboard(kbd.ARROW_DOWN);
+	const knox = page.getByRole("option", { name: "Indiana Knox" });
+	await expect.element(knox).toHaveAttribute("data-selected");
+	const knoxIdBefore = knox.element().id;
+	await expect.element(input).toHaveAttribute("aria-activedescendant", knoxIdBefore);
+
+	await userEvent.click(page.getByRole("button", { name: "Reverse" }));
+	await expect.element(page.getByRole("option").first()).toHaveTextContent("Marengo");
+	await expect.element(knox).toHaveAttribute("data-selected");
+	// the value moved to a different element, so the id must follow it
+	expect(knox.element().id).not.toBe(knoxIdBefore);
+	await expect.element(input).toHaveAttribute("aria-activedescendant", knox.element().id);
 });
