@@ -795,6 +795,7 @@ export class SelectInputState {
 		if (e.key === kbd.ENTER && !e.isComposing) {
 			e.preventDefault();
 			if (this.root.opts.disabled.current) return;
+			if (this.root.highlightedNode?.hasAttribute("data-disabled")) return;
 
 			const isCurrentSelectedValue =
 				this.root.highlightedValue === this.root.opts.value.current;
@@ -1053,12 +1054,11 @@ export class SelectTriggerState {
 	/**
 	 * Logic used to handle keyboard selection/deselection.
 	 *
-	 * If it returns true, it means the item was selected and whatever is calling
-	 * this function should return early
-	 *
+	 * Returns true if the caller should stop handling the key.
 	 */
 	#handleKeyboardSelection() {
 		if (this.root.opts.disabled.current) return false;
+		if (this.root.highlightedNode?.hasAttribute("data-disabled")) return true;
 		const isCurrentSelectedValue = this.root.highlightedValue === this.root.opts.value.current;
 
 		if (!this.root.opts.allowDeselect.current && isCurrentSelectedValue && !this.root.isMulti) {
