@@ -14,6 +14,7 @@ import ComboboxForceMountTest, {
 import { expectExists, expectNotExists, waitForDismissibleLayer } from "../browser-utils";
 import ComboboxFieldsetDisabledTest from "./combobox-fieldset-disabled-test.svelte";
 import ComboboxPageScrollTest from "./combobox-page-scroll-test.svelte";
+import DisabledOptionTest from "../select/disabled-option-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -598,6 +599,56 @@ describe("combobox - single", () => {
 				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
 			);
 		await expect.element(t.valueBinding).toHaveTextContent("1");
+		expect(onValueChange).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		{ multiple: false, key: kbd.ENTER },
+		{ multiple: true, key: kbd.ENTER },
+	])(
+		"ignores $key on a highlighted option that becomes disabled (multiple: $multiple)",
+		async ({ multiple, key }) => {
+			const onValueChange = vi.fn();
+			await render(DisabledOptionTest, {
+				combobox: true,
+				multiple,
+				onValueChange,
+			});
+			const control = page.getByTestId("control").element() as HTMLElement;
+			control.focus();
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			await expect
+				.element(page.getByRole("option", { name: "Morning" }))
+				.toHaveAttribute("data-highlighted");
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			const option = page.getByTestId("afternoon");
+			await expect.element(option).toHaveAttribute("data-highlighted");
+			const node = option.element();
+			(page.getByTestId("disable-option").element() as HTMLButtonElement).click();
+			await expect.element(option).toHaveAttribute("data-disabled");
+			expect(option.element()).toBe(node);
+			expect(document.activeElement).toBe(control);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
+
+	it("ignores Enter after hovering an already-disabled option", async () => {
+		const onValueChange = vi.fn();
+		const t = await setupSingle(
+			{ value: "1", onValueChange },
+			testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+		);
+		const input = t.input.element() as HTMLElement;
+		input.focus();
+		await t.user.keyboard(kbd.ARROW_DOWN);
+		await expect.element(page.getByTestId("1")).toHaveAttribute("data-highlighted");
+		const option = page.getByTestId("2");
+		await expect.element(option).toHaveAttribute("data-disabled");
+		await t.user.hover(option);
+		await expect.element(t.input).toHaveAttribute("aria-activedescendant", option.element().id);
+		expect(document.activeElement).toBe(input);
+		await t.user.keyboard(kbd.ENTER);
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
 
