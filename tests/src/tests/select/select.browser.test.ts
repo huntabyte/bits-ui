@@ -27,6 +27,7 @@ import SelectScrollButtonsTest from "./select-scroll-buttons-test.svelte";
 import SelectFieldsetDisabledTest from "./select-fieldset-disabled-test.svelte";
 import SelectSettlingContentTest from "./select-settling-content-test.svelte";
 import SelectChildTriggerTest from "./select-child-trigger-test.svelte";
+import DisabledOptionTest from "./disabled-option-test.svelte";
 import { page, userEvent } from "vitest/browser";
 
 const kbd = getTestKbd();
@@ -715,6 +716,63 @@ describe("select - single", () => {
 		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{ multiple: false, key: kbd.ENTER },
+		{ multiple: true, key: kbd.ENTER },
+		{ multiple: false, key: kbd.SPACE },
+		{ multiple: true, key: kbd.SPACE },
+	])(
+		"ignores $key on a highlighted option that becomes disabled (multiple: $multiple)",
+		async ({ multiple, key }) => {
+			const onValueChange = vi.fn();
+			await render(DisabledOptionTest, {
+				combobox: false,
+				multiple,
+				onValueChange,
+			});
+			const control = page.getByTestId("control").element() as HTMLElement;
+			control.focus();
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			await expect
+				.element(page.getByRole("option", { name: "Morning" }))
+				.toHaveAttribute("data-highlighted");
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			const option = page.getByTestId("afternoon");
+			await expect.element(option).toHaveAttribute("data-highlighted");
+			const node = option.element();
+			(page.getByTestId("disable-option").element() as HTMLButtonElement).click();
+			await expect.element(option).toHaveAttribute("data-disabled");
+			expect(option.element()).toBe(node);
+			expect(document.activeElement).toBe(control);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
+
+	it.each([kbd.ENTER, kbd.SPACE])(
+		"ignores %s after hovering an already-disabled option",
+		async (key) => {
+			const onValueChange = vi.fn();
+			const t = await setupSingle(
+				{ value: "1", onValueChange },
+				testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+			);
+			const trigger = t.trigger.element() as HTMLElement;
+			trigger.focus();
+			await userEvent.keyboard(kbd.ENTER);
+			await expect.element(page.getByTestId("1")).toHaveAttribute("data-highlighted");
+			const option = page.getByTestId("2");
+			await expect.element(option).toHaveAttribute("data-disabled");
+			await userEvent.hover(option);
+			await expect
+				.element(t.trigger)
+				.toHaveAttribute("aria-activedescendant", option.element().id);
+			expect(document.activeElement).toBe(trigger);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
 
 	it("should not open when disabled on touch devices", async () => {
 		const t = await setupSingle({ disabled: true });
