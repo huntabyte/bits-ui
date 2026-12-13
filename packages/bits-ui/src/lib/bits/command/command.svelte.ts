@@ -117,6 +117,21 @@ export class CommandRootState {
 	inputNode = $state<HTMLElement | null>(null);
 	inputValueBox: WritableBox<string> | null = null;
 	labelNode = $state<HTMLElement | null>(null);
+	/** id of the rendered item whose value is selected; items publish it so it follows the element, not the value */
+	selectedItemId = $state<string | undefined>(undefined);
+	// plain mirror: effect teardowns read the pre-update value of `selectedItemId`
+	#selectedItemIdRaw: string | undefined;
+
+	setSelectedItemId(id: string) {
+		this.#selectedItemIdRaw = id;
+		this.selectedItemId = id;
+	}
+
+	clearSelectedItemId(id: string) {
+		if (this.#selectedItemIdRaw !== id) return;
+		this.#selectedItemIdRaw = undefined;
+		this.selectedItemId = undefined;
+	}
 	// published state that the components and other things can react to
 	commandState = $state.raw<CommandState>(defaultState);
 	// internal state that we mutate in batches and publish to the `state` at once
@@ -1399,14 +1414,6 @@ export class CommandInputState {
 	readonly opts: CommandInputStateOpts;
 	readonly root: CommandRootState;
 	readonly attachment: RefAttachment;
-	readonly #selectedItemId = $derived.by(() => {
-		const item = this.root.viewportNode?.querySelector<HTMLElement>(
-			`${COMMAND_ITEM_SELECTOR}[${COMMAND_VALUE_ATTR}="${cssEscape(this.root.opts.value.current)}"]`
-		);
-		if (item === undefined || item === null) return;
-		return item.getAttribute("id") ?? undefined;
-	});
-
 	constructor(opts: CommandInputStateOpts, root: CommandRootState) {
 		this.opts = opts;
 		this.root = root;
@@ -1451,7 +1458,7 @@ export class CommandInputState {
 				"aria-expanded": boolToStr(true),
 				"aria-controls": this.root.viewportNode?.id ?? undefined,
 				"aria-labelledby": this.root.labelNode?.id ?? undefined,
-				"aria-activedescendant": this.#selectedItemId,
+				"aria-activedescendant": this.root.selectedItemId,
 				...this.attachment,
 			}) as const
 	);
@@ -1534,6 +1541,13 @@ export class CommandItemState {
 				);
 				this.opts.ref.current?.setAttribute(COMMAND_VALUE_ATTR, this.trueValue);
 			}
+		});
+
+		watch([() => this.isSelected, () => this.shouldRender, () => this.opts.id.current], () => {
+			if (!this.isSelected || !this.shouldRender) return;
+			const id = this.opts.id.current;
+			this.root.setSelectedItemId(id);
+			return () => this.root.clearSelectedItemId(id);
 		});
 
 		// bindings
