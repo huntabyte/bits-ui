@@ -1,4 +1,10 @@
-import { type ReadableBox, type ReadableBoxedValues, boxFrom, simpleBox } from "svelte-toolbelt";
+import {
+	type ReadableBox,
+	type ReadableBoxedValues,
+	boxFrom,
+	onDestroyEffect,
+	simpleBox,
+} from "svelte-toolbelt";
 import { Context } from "runed";
 import type { Measurable } from "#lib/internal/floating-svelte/types.js";
 
@@ -13,7 +19,19 @@ export class FloatingRootState {
 	}
 	anchorNode = simpleBox<Measurable | HTMLElement | null>(null);
 	customAnchorNode = simpleBox<Measurable | HTMLElement | null | string>(null);
-	triggerNode: ReadableBox<Measurable | HTMLElement | null> = simpleBox(null);
+	// every mounted anchor, newest last; the newest one is the trigger the content anchors to
+	#triggerNodes = $state.raw<ReadableBox<Measurable | HTMLElement | null>[]>([]);
+
+	get triggerNode(): Measurable | HTMLElement | null {
+		return this.#triggerNodes.at(-1)?.current ?? null;
+	}
+
+	registerTriggerNode(node: ReadableBox<Measurable | HTMLElement | null>) {
+		this.#triggerNodes = [...this.#triggerNodes, node];
+		return () => {
+			this.#triggerNodes = this.#triggerNodes.filter((n) => n !== node);
+		};
+	}
 
 	constructor() {
 		$effect(() => {
@@ -24,7 +42,7 @@ export class FloatingRootState {
 					this.anchorNode.current = this.customAnchorNode.current;
 				}
 			} else {
-				this.anchorNode.current = this.triggerNode.current;
+				this.anchorNode.current = this.triggerNode;
 			}
 		});
 	}
@@ -49,10 +67,9 @@ export class FloatingAnchorState {
 		this.opts = opts;
 		this.root = root;
 
-		if (opts.virtualEl && opts.virtualEl.current) {
-			root.triggerNode = boxFrom(opts.virtualEl.current);
-		} else {
-			root.triggerNode = opts.ref;
-		}
+		const unregister = root.registerTriggerNode(
+			opts.virtualEl && opts.virtualEl.current ? boxFrom(opts.virtualEl.current) : opts.ref
+		);
+		onDestroyEffect(unregister);
 	}
 }
