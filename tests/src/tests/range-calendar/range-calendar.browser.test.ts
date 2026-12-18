@@ -1468,3 +1468,29 @@ describe("Spread Props", () => {
 		await expect.element(page.getByTestId("year-select")).toBeVisible();
 	});
 });
+
+describe("announcements", () => {
+	const getAnnouncement = () =>
+		document.querySelector("[data-bits-announcer] [aria-live='polite']")?.textContent ?? "";
+
+	it("should announce the default English text without `announcements`", async () => {
+		await setup({ value: calendarDateRange });
+		await page.getByTestId("date-1-10").click();
+		await page.getByTestId("date-1-12").click();
+		await expect.poll(getAnnouncement).toContain("Selected Dates: ");
+	});
+
+	it("should announce custom text when selecting a range", async () => {
+		await setup({
+			value: calendarDateRange,
+			announcements: {
+				selected: (formatted) => `Gekozen: ${formatted}`,
+				selectedRange: (start, end) => `Bereik ${start} tot ${end}`,
+			},
+		});
+		await page.getByTestId("date-1-10").click();
+		await expect.poll(getAnnouncement).toContain("Gekozen: ");
+		await page.getByTestId("date-1-12").click();
+		await expect.poll(getAnnouncement).toContain("Bereik ");
+	});
+});
