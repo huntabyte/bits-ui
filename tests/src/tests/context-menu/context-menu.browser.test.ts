@@ -640,6 +640,8 @@ it("should open nested context menus", async () => {
 	await expectExists(page.getByTestId("content"));
 	await waitForDismissibleLayer(page.getByTestId("content"));
 	await page.getByTestId("nested-trigger").click({ button: "right" });
+	// Let the parent layer's debounced outside-press handler run before asserting.
+	await new Promise((resolve) => setTimeout(resolve, 50));
 	await expectExists(page.getByTestId("nested-content"));
 	await expectExists(page.getByTestId("content"));
 });
