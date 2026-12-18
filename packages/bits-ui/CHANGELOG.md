@@ -1,5 +1,21 @@
 # bits-ui
 
+## 2.24.2
+
+### Patch Changes
+
+- Reset Command selection when its selected item is removed, selecting a remaining enabled item or clearing the active descendant when none remain. ([#2340](https://github.com/huntabyte/bits-ui/pull/2340))
+
+- fix(Command): keep `aria-activedescendant` on the selected item when its value moves to a different element ([#2346](https://github.com/huntabyte/bits-ui/pull/2346))
+
+- fix(Select, Combobox): prevent keyboard selection of disabled items, whether highlighted by hover or disabled while highlighted ([#2344](https://github.com/huntabyte/bits-ui/pull/2344))
+
+- fix(Select, Combobox): prevent the tap that selects an item on iOS from also clicking the element behind it ([#2348](https://github.com/huntabyte/bits-ui/pull/2348))
+
+- fix(Popover, Menu, Menubar): anchor floating content to triggers that mount after the root, and fall back to a remaining trigger when one unmounts ([#2350](https://github.com/huntabyte/bits-ui/pull/2350))
+
+- fix(Select, Combobox): set `aria-disabled` on disabled items ([#2352](https://github.com/huntabyte/bits-ui/pull/2352))
+
 ## 2.24.1
 
 ### Patch Changes
