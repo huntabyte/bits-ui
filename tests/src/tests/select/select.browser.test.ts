@@ -1967,6 +1967,34 @@ describe("select - touch presses on an item", () => {
 		await expect.element(t.valueBinding).toMatchTextContent("1");
 	});
 
+	it("should not let the click that ends a tap reach the element behind the item", async () => {
+		const onValueChange = vi.fn();
+		const t = await setupSingle({ onValueChange });
+		await t.trigger.click();
+		const item = page.getByTestId("1").element();
+		const rect = item.getBoundingClientRect();
+		const x = rect.left + rect.width / 2;
+		const y = rect.top + rect.height / 2;
+		// a button under the item, earlier in the DOM so the content paints over it
+		const behind = document.createElement("button");
+		behind.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;
+		const onBehindClick = vi.fn();
+		behind.addEventListener("click", onBehindClick);
+		document.body.prepend(behind);
+		try {
+			expect(document.elementFromPoint(x, y)).toBe(item);
+			press(item, "touch");
+			// the browser hit-tests the tap's click after `pointerup` handlers have run
+			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+			click(document.elementFromPoint(x, y)!);
+			expect(onBehindClick).not.toHaveBeenCalled();
+			expect(onValueChange).toHaveBeenCalledTimes(1);
+			await expect.element(t.valueBinding).toMatchTextContent("1");
+		} finally {
+			behind.remove();
+		}
+	});
+
 	// a finger that moves on a `touch-action: none` item ends in a `pointerup` with no click
 	it("should select once when a tap follows a press that ended without a click", async () => {
 		const onValueChange = vi.fn();

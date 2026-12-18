@@ -34,7 +34,7 @@ import type {
 	RefAttachment,
 } from "#lib/internal/types.js";
 import { noop } from "#lib/internal/noop.js";
-import { isDisabledElement, isIOS } from "#lib/internal/is.js";
+import { isDisabledElement } from "#lib/internal/is.js";
 import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
 import { DataTypeahead } from "#lib/internal/data-typeahead.svelte.js";
@@ -1474,12 +1474,29 @@ export class SelectItemState {
 	readonly #isHighlightedAndEnabled = $derived.by(() => this.isHighlighted && !this.isDisabled);
 	readonly prevHighlighted = new Previous(() => this.isHighlighted);
 	mounted = $state(false);
-	#removeTouchClickListener: (() => void) | undefined;
+	#touchClickPending = false;
 
 	constructor(opts: SelectItemStateOpts, root: SelectRoot) {
 		this.opts = opts;
 		this.root = root;
 		this.attachment = attachRef(opts.ref);
+
+		// a listener on the item itself, from mount, so iOS Safari treats the item as
+		// clickable and sends the tap's click to it rather than to what's behind it
+		watch(
+			() => this.opts.ref.current,
+			(node) => {
+				if (!node) return;
+				return on(node, "click", () => {
+					if (!this.#touchClickPending) return;
+					this.#touchClickPending = false;
+					this.handleSelect();
+					// set highlighted node since we don't do it on `pointermove` events
+					// for touch devices
+					this.root.setHighlightedNode(this.opts.ref.current);
+				});
+			}
+		);
 
 		watch([() => this.isHighlighted, () => this.prevHighlighted.current], () => {
 			if (this.isHighlighted) {
@@ -1561,8 +1578,8 @@ export class SelectItemState {
 	 */
 	onpointerup(e: BitsPointerEvent) {
 		// not every touch `pointerup` is followed by a click (a finger that moves on a
-		// `touch-action: none` item isn't), which leaves the earlier listener armed
-		this.#removeTouchClickListener?.();
+		// `touch-action: none` item isn't), which would leave an earlier tap pending
+		this.#touchClickPending = false;
 		if (e.defaultPrevented || !this.opts.ref.current) return;
 		const press = this.root.pressedItem;
 		this.root.pressedItem = null;
@@ -1577,32 +1594,16 @@ export class SelectItemState {
 			return;
 		}
 		/**
-		 * For one reason or another, when it's a touch pointer and _not_ on IOS,
-		 * we need to listen for the immediate click event to handle the selection,
-		 * otherwise a click event will fire on the element _behind_ the item.
+		 * For touch, select on the click that ends the tap, otherwise the content closes
+		 * on `pointerup` and that click fires on the element _behind_ the item.
 		 */
-		if (e.pointerType === "touch" && !isIOS) {
-			this.#removeTouchClickListener = on(
-				this.opts.ref.current,
-				"click",
-				() => {
-					this.handleSelect();
-					// set highlighted node since we don't do it on `pointermove` events
-					// for touch devices
-					this.root.setHighlightedNode(this.opts.ref.current);
-				},
-				{ once: true }
-			);
+		if (e.pointerType === "touch") {
+			this.#touchClickPending = true;
 			return;
 		}
 		e.preventDefault();
 
 		this.handleSelect();
-		if (e.pointerType === "touch") {
-			// set highlighted node since we don't do it on `pointermove` events
-			// for touch devices
-			this.root.setHighlightedNode(this.opts.ref.current);
-		}
 	}
 
 	onpointermove(e: BitsPointerEvent) {
