@@ -2,6 +2,7 @@ import type { DateValue } from "@internationalized/date";
 import type { OnChangeFn, WithChild, Without } from "#lib/internal/types.js";
 import type { DateMatcher, DateRange, Month } from "#lib/shared/index.js";
 import type { BitsPrimitiveDivAttributes } from "#lib/shared/attributes.js";
+import type { CalendarAnnouncements } from "../calendar/types.js";
 
 export type RangeCalendarRootSnippetProps = {
 	months: Month<DateValue>[];
@@ -221,6 +222,12 @@ export type RangeCalendarRootPropsWithoutHTML = WithChild<
 		 * only part of the value is changed/completed.
 		 */
 		onEndValueChange?: OnChangeFn<DateValue | undefined>;
+
+		/**
+		 * Custom screen reader announcements for selection changes. Use it to localize the
+		 * default English messages.
+		 */
+		announcements?: CalendarAnnouncements;
 
 		/**
 		 * The format of the month names in the calendar.
