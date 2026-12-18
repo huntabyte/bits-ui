@@ -688,7 +688,7 @@ describe("select - single", () => {
 		await expectExists(t.getContent());
 		await t.rerender({ disabled: true });
 		await expect.element(page.getByTestId("2")).toHaveAttribute("data-disabled");
-		await page.getByTestId("2").click();
+		await page.getByTestId("2").click({ force: true });
 		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 		await t.rerender({ disabled: false });
@@ -749,6 +749,17 @@ describe("select - single", () => {
 			expect(onValueChange).not.toHaveBeenCalled();
 		}
 	);
+
+	it("sets aria-disabled on disabled options", async () => {
+		const t = await setupSingle(
+			{},
+			testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+		);
+		await t.trigger.click();
+		await expectExists(t.getContent());
+		await expect.element(page.getByTestId("2")).toHaveAttribute("aria-disabled", "true");
+		await expect.element(page.getByTestId("1")).not.toHaveAttribute("aria-disabled", "true");
+	});
 
 	it.each([kbd.ENTER, kbd.SPACE])(
 		"ignores %s after hovering an already-disabled option",
