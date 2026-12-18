@@ -1624,6 +1624,7 @@ export class SelectItemState {
 				id: this.opts.id.current,
 				role: "option",
 				"aria-selected": boolToStr(this.isSelected),
+				"aria-disabled": boolToStrTrueOrUndef(this.isDisabled),
 				"data-value": this.opts.value.current,
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				"data-highlighted": boolToEmptyStrOrUndef(this.#isHighlightedAndEnabled),

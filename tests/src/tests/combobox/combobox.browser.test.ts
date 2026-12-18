@@ -577,7 +577,7 @@ describe("combobox - single", () => {
 		await t.trigger.click();
 		await expectExists(t.getContent());
 		await t.rerender({ disabled: true });
-		await page.getByTestId("2").click();
+		await page.getByTestId("2").click({ force: true });
 		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
