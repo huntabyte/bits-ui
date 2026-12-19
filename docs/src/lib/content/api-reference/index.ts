@@ -14,6 +14,7 @@ import { datePicker } from "./date-picker.api.js";
 import { dateRangeField } from "./date-range-field.api.js";
 import { dateRangePicker } from "./date-range-picker.api.js";
 import { dialog } from "./dialog.api.js";
+import { drawer } from "./drawer.api.js";
 import { dropdownMenu } from "./dropdown-menu.api.js";
 import { input } from "./input.api.js";
 import { label } from "./label.api.js";
@@ -62,6 +63,7 @@ export const bits = [
 	"date-range-field",
 	"date-range-picker",
 	"dialog",
+	"drawer",
 	"dropdown-menu",
 	"input",
 	"label",
@@ -116,6 +118,7 @@ export const apiSchemas: Record<Bit, APISchema[]> = {
 	"date-range-field": dateRangeField,
 	"date-range-picker": dateRangePicker,
 	dialog,
+	drawer,
 	"dropdown-menu": dropdownMenu,
 	input,
 	label,
