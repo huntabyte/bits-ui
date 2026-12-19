@@ -1,5 +1,13 @@
 # bits-ui
 
+## 2.24.3
+
+### Patch Changes
+
+- fix(ContextMenu): keep the parent menu open when right-clicking a nested trigger ([#2354](https://github.com/huntabyte/bits-ui/pull/2354))
+
+- fix(Select): ignore non-character keys such as `Shift` in the closed trigger's typeahead ([#2355](https://github.com/huntabyte/bits-ui/pull/2355))
+
 ## 2.24.2
 
 ### Patch Changes
