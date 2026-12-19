@@ -1100,7 +1100,12 @@ export class SelectTriggerState {
 				e.preventDefault();
 				this.root.handleOpen();
 			} else if (!this.root.isMulti && this.root.dataTypeaheadEnabled) {
-				this.#dataTypeahead.handleTypeaheadSearch(e.key);
+				// only printable characters belong in the typeahead buffer; keys like `Shift`
+				// would otherwise be appended as text and break the match for capital letters
+				const isModifierKey = e.ctrlKey || e.altKey || e.metaKey;
+				if (!isModifierKey && e.key.length === 1) {
+					this.#dataTypeahead.handleTypeaheadSearch(e.key);
+				}
 				return;
 			}
 
