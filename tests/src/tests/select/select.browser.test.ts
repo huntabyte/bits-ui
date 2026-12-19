@@ -27,6 +27,7 @@ import SelectScrollButtonsTest from "./select-scroll-buttons-test.svelte";
 import SelectFieldsetDisabledTest from "./select-fieldset-disabled-test.svelte";
 import SelectSettlingContentTest from "./select-settling-content-test.svelte";
 import SelectChildTriggerTest from "./select-child-trigger-test.svelte";
+import SelectDataTypeaheadTest from "./select-data-typeahead-test.svelte";
 import DisabledOptionTest from "./disabled-option-test.svelte";
 import { page, userEvent } from "vitest/browser";
 
@@ -2030,5 +2031,39 @@ describe("select - touch presses on an item", () => {
 		click(item);
 		expect(onValueChange).toHaveBeenCalledTimes(1);
 		await expect.element(t.valueBinding).toMatchTextContent("1");
+	});
+});
+
+describe("select - typeahead on the closed trigger", () => {
+	const typeaheadItems: Item[] = [
+		{ value: "apple", label: "Apple" },
+		{ value: "banana", label: "Banana" },
+		{ value: "cherry", label: "Cherry" },
+	];
+
+	async function setupTypeahead() {
+		await render(SelectDataTypeaheadTest, { items: typeaheadItems });
+		const trigger = page.getByTestId("trigger");
+		(trigger.element() as HTMLElement).focus();
+		return { value: page.getByTestId("value") };
+	}
+
+	it("should select the matching item when a character is typed", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("c");
+		await expect.element(t.value).toHaveTextContent("cherry");
+	});
+
+	it("should select the matching item when a capital letter is typed with Shift", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("{Shift>}c{/Shift}");
+		await expect.element(t.value).toHaveTextContent("cherry");
+	});
+
+	it("should not treat modifier key presses as typeahead input", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("{Control>}{/Control}");
+		await userEvent.keyboard("b");
+		await expect.element(t.value).toHaveTextContent("banana");
 	});
 });
