@@ -31,6 +31,7 @@ interface DatePickerRootStateOpts
 			weekStartsOn: WeekStartsOn | undefined;
 			weekdayFormat: Intl.DateTimeFormatOptions["weekday"];
 			fixedWeeks: boolean;
+			showWeekNumbers: boolean;
 			numberOfMonths: number;
 			calendarLabel: string;
 			headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
