@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import {
 	Time,
@@ -1066,4 +1066,65 @@ it("should fall back to the default placeholder when spread props are reassigned
 	expect(errors).toEqual([]);
 	await expect.element(page.getByTestId("hour")).toMatchTextContent("––");
 	await expect.element(page.getByTestId("minute")).toMatchTextContent("––");
+});
+
+describe("android keyboard input", () => {
+	// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+	// character in `beforeinput`. Deletions and composition still edit the DOM even
+	// when `beforeinput` is cancelled, followed by an `input` event.
+	function androidInput(inputType: string, data: string | null, appliedText?: string) {
+		const el = document.activeElement as HTMLElement;
+		el.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", bubbles: true }));
+		const beforeInput = new InputEvent("beforeinput", {
+			inputType,
+			data,
+			bubbles: true,
+			cancelable: inputType !== "insertCompositionText",
+		});
+		el.dispatchEvent(beforeInput);
+		if (appliedText !== undefined) {
+			const text = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+			text!.nodeValue = appliedText;
+			el.dispatchEvent(new InputEvent("input", { inputType, data, bubbles: true }));
+		}
+		return beforeInput;
+	}
+
+	it("should enter a time typed with `beforeinput` events", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getHour().click();
+		for (const digit of "1145") {
+			expect(androidInput("insertText", digit).defaultPrevented).toBe(true);
+		}
+
+		await expect.element(t.getHour()).toMatchTextContent("11");
+		await expect.element(t.getMinute()).toMatchTextContent("45");
+		await expect.element(t.value).toMatchTextContent("2024-08-02T11:45");
+	});
+
+	it("should keep the segment text in sync when a deletion edits the DOM", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getMinute().click();
+		androidInput("deleteContentBackward", null, "");
+		await expect.element(t.getMinute()).toHaveTextContent("03");
+
+		androidInput("deleteContentBackward", null, "");
+		await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+
+		androidInput("deleteContentBackward", null, "–");
+		await expect.element(t.getHour()).toHaveFocus();
+		await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	});
+
+	it("should set the day period from a composed letter", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getDayPeriod().click();
+		androidInput("insertCompositionText", "P", "PAM");
+
+		await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+		await expect.element(t.value).toMatchTextContent("2024-08-02T21:30");
+	});
 });
