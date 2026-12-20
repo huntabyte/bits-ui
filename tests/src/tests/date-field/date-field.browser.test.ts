@@ -448,6 +448,25 @@ describe("date field", () => {
 		await expect.element(t.value).toMatchTextContent("1980-01-20T00:30");
 	});
 
+	it("should only switch the dayPeriod segment to PM for the P key", async () => {
+		const t = await setup({
+			value: calendarDateTime,
+		});
+
+		const dayPeriod = page.getByTestId("dayPeriod");
+		await dayPeriod.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+
+		await userEvent.keyboard(kbd.ARROW_LEFT);
+		await expect.element(page.getByTestId("minute")).toHaveFocus();
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+		await expect.element(t.value).toMatchTextContent("1980-01-20T00:30");
+	});
+
 	it("should go all the way through the segment with spamming 3", async () => {
 		const t = await setup({
 			value: zonedDateTime,
