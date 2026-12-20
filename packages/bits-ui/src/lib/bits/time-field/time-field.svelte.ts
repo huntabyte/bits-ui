@@ -9,11 +9,10 @@ import {
 	type WritableBoxedValues,
 	simpleBox,
 } from "svelte-toolbelt";
-import { onMount, untrack } from "svelte";
+import { flushSync, onMount, untrack } from "svelte";
 import { Context, watch } from "runed";
 import type {
 	BitsFocusEvent,
-	BitsInputEvent,
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	RefAttachment,
@@ -195,6 +194,8 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 	});
 	readonly rangeRoot: TimeRangeFieldRootState<T> | undefined = undefined;
 	domContext = new DOMContext(() => null);
+	#segmentBeforeInput: { node: HTMLElement; children: [ChildNode, string | null][] } | null =
+		null;
 
 	constructor(props: TimeFieldRootStateOpts<T>, rangeRoot?: TimeRangeFieldRootState<T>) {
 		this.rangeRoot = rangeRoot;
@@ -498,6 +499,38 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 		enterkeyhint: "next",
 		style: {
 			caretColor: "transparent",
+		},
+		onbeforeinput: (e: InputEvent) => {
+			e.preventDefault();
+			const node = e.currentTarget as HTMLElement;
+			// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+			// typed text here, so we replay it as keydowns for the segment to handle.
+			const keys =
+				e.inputType === "deleteContentBackward" ? [kbd.BACKSPACE] : Array.from(e.data ?? "");
+			for (const key of keys) {
+				if (!this.domContext.isActiveElement(node)) break;
+				node.dispatchEvent(
+					new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+				);
+			}
+			flushSync();
+			this.#segmentBeforeInput = {
+				node,
+				children: Array.from(node.childNodes, (child) => [child, child.nodeValue]),
+			};
+		},
+		oninput: (e: Event) => {
+			// some edits (composition, Android deletions) can't be cancelled, so we put back
+			// the segment's content as it was after the replayed keydown
+			const prev = this.#segmentBeforeInput;
+			this.#segmentBeforeInput = null;
+			if (!prev || prev.node !== e.currentTarget) return;
+			prev.node.replaceChildren(
+				...prev.children.map(([child, value]) => {
+					child.nodeValue = value;
+					return child;
+				})
+			);
 		},
 	};
 
@@ -1082,24 +1115,6 @@ class TimeFieldDayPeriodSegmentState {
 		this.#announcer = this.root.announcer;
 		this.attachment = attachRef(opts.ref, (v) => (this.root.dayPeriodNode = v));
 		this.onkeydown = this.onkeydown.bind(this);
-		this.onbeforeinput = this.onbeforeinput.bind(this);
-	}
-
-	onbeforeinput(e: BitsInputEvent) {
-		if (this.root.disabled.current) return;
-
-		const data = typeof e.data === "string" ? e.data.trim().toLowerCase() : "";
-		if (!data) return;
-
-		e.preventDefault();
-
-		if (data === "a" || data === "p") {
-			this.root.updateSegment("dayPeriod", () => {
-				const next = data === "a" ? "AM" : "PM";
-				this.#announcer.announce(next);
-				return next;
-			});
-		}
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
@@ -1163,7 +1178,6 @@ class TimeFieldDayPeriodSegmentState {
 			"aria-valuenow": valueNow,
 			"aria-valuetext": valueText,
 			onkeydown: this.onkeydown,
-			onbeforeinput: this.onbeforeinput,
 			onclick: this.root.handleSegmentClick,
 			...this.root.getBaseSegmentAttrs("dayPeriod", this.opts.id.current),
 			...this.attachment,
