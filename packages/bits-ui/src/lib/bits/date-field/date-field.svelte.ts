@@ -10,7 +10,7 @@ import {
 	type WritableBoxedValues,
 	simpleBox,
 } from "svelte-toolbelt";
-import { onMount, untrack } from "svelte";
+import { flushSync, onMount, untrack } from "svelte";
 import { Context, watch } from "runed";
 import type { DateRangeFieldRootState } from "../date-range-field/date-range-field.svelte.js";
 import type {
@@ -217,6 +217,8 @@ export class DateFieldRootState {
 	#segmentClearedValue = false;
 	dayPeriodNode = $state<HTMLElement | null>(null);
 	hourInputDayPeriodHint: DateAndTimeSegmentObj["dayPeriod"] = null;
+	#segmentBeforeInput: { node: HTMLElement; children: [ChildNode, string | null][] } | null =
+		null;
 	rangeRoot: DateRangeFieldRootState | undefined = undefined;
 	name = $state("");
 	domContext: DOMContext = new DOMContext(() => null);
@@ -565,9 +567,38 @@ export class DateFieldRootState {
 			caretColor: "transparent",
 		},
 		onbeforeinput: (e: InputEvent) => {
-			if (!e.data || e.data.length <= 1) {
-				e.preventDefault();
+			e.preventDefault();
+			const node = e.currentTarget as HTMLElement;
+			// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+			// typed text here, so we replay it as keydowns for the segment to handle.
+			const keys =
+				e.inputType === "deleteContentBackward"
+					? [kbd.BACKSPACE]
+					: Array.from(e.data ?? "");
+			for (const key of keys) {
+				if (!this.domContext.isActiveElement(node)) break;
+				node.dispatchEvent(
+					new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+				);
 			}
+			flushSync();
+			this.#segmentBeforeInput = {
+				node,
+				children: Array.from(node.childNodes, (child) => [child, child.nodeValue]),
+			};
+		},
+		oninput: (e: Event) => {
+			// some edits (composition, Android deletions) can't be cancelled, so we put back
+			// the segment's content as it was after the replayed keydown
+			const prev = this.#segmentBeforeInput;
+			this.#segmentBeforeInput = null;
+			if (!prev || prev.node !== e.currentTarget) return;
+			prev.node.replaceChildren(
+				...prev.children.map(([child, value]) => {
+					child.nodeValue = value;
+					return child;
+				})
+			);
 		},
 	};
 

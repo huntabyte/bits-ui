@@ -1306,6 +1306,66 @@ describe("date field", () => {
 			await expect.element(t.value).toMatchTextContent("2026-03-11T13:30");
 		});
 	});
+
+	describe("android keyboard input", () => {
+		// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+		// character in `beforeinput`. Deletions and composition still edit the DOM even
+		// when `beforeinput` is cancelled, followed by an `input` event.
+		function androidInput(inputType: string, data: string | null, appliedText?: string) {
+			const el = document.activeElement as HTMLElement;
+			el.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", bubbles: true }));
+			const beforeInput = new InputEvent("beforeinput", {
+				inputType,
+				data,
+				bubbles: true,
+				cancelable: inputType !== "insertCompositionText",
+			});
+			el.dispatchEvent(beforeInput);
+			if (appliedText !== undefined) {
+				const text = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+				text!.nodeValue = appliedText;
+				el.dispatchEvent(new InputEvent("input", { inputType, data, bubbles: true }));
+			}
+			return beforeInput;
+		}
+
+		it("should enter a date typed with `beforeinput` events", async () => {
+			const t = await setup({ value: new CalendarDate(2024, 8, 2) });
+
+			await t.month.click();
+			for (const digit of "12252026") {
+				expect(androidInput("insertText", digit).defaultPrevented).toBe(true);
+			}
+
+			await expect.element(t.value).toMatchTextContent("2026-12-25");
+		});
+
+		it("should keep the segment text in sync when a deletion edits the DOM", async () => {
+			const t = await setup({ value: new CalendarDate(2024, 12, 25) });
+
+			await t.day.click();
+			androidInput("deleteContentBackward", null, "");
+			await expect.element(t.day).toHaveTextContent("2");
+
+			androidInput("deleteContentBackward", null, "");
+			await expect.element(t.day).toHaveTextContent("dd");
+
+			androidInput("deleteContentBackward", null, "d");
+			await expect.element(t.month).toHaveFocus();
+			await expect.element(t.day).toHaveTextContent("dd");
+		});
+
+		it("should set the day period from a composed letter", async () => {
+			const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+			const dayPeriod = page.getByTestId("dayPeriod");
+
+			await dayPeriod.click();
+			androidInput("insertCompositionText", "P", "PAM");
+
+			await expect.element(dayPeriod).toHaveTextContent("PM");
+			await expect.element(t.value).toMatchTextContent("2024-08-02T21:30");
+		});
+	});
 });
 
 /**
