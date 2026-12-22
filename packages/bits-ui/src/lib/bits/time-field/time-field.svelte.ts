@@ -64,6 +64,7 @@ import {
 	get24HourValueFromTypedHour,
 	getDefaultHourCycle,
 	getTypedHourFrom24HourValue,
+	setDayPeriodOfHour,
 	isAcceptableSegmentKey,
 } from "#lib/internal/date-time/field/helpers.js";
 import type { TimeRangeFieldRootState } from "../time-range-field/time-range-field.svelte.js";
@@ -550,18 +551,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 		if (part === "dayPeriod") {
 			const next = cb(prev[part]) as TimeSegmentObj["dayPeriod"];
 			this.states.dayPeriod.updating = next;
-			const value = this.value.current;
-			if (value && "hour" in value) {
-				const trueHour = value.hour;
-				if (next === "AM") {
-					if (trueHour >= 12) {
-						prev.hour = `${trueHour - 12}`;
-					}
-				} else if (next === "PM") {
-					if (trueHour < 12) {
-						prev.hour = `${trueHour + 12}`;
-					}
-				}
+			// move the hour with the day period even while other segments are still empty
+			if (prev.hour !== null && next !== null) {
+				prev.hour = setDayPeriodOfHour(prev.hour, next);
+				this.states.hour.updating = prev.hour;
 			}
 			newSegmentValues = { ...prev, [part]: next };
 		} else if (part === "hour") {

@@ -1046,6 +1046,59 @@ it("should not adjust the hour when the day period is changed", async () => {
 	await expect.element(t.getHour()).toMatchTextContent(TIME_PLACEHOLDER);
 });
 
+it("should keep a day period chosen before the minutes are typed", async () => {
+	const t = await setup();
+
+	await t.getHour().click();
+	await userEvent.keyboard("{0}{2}");
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.p);
+	await t.getMinute().click();
+	await userEvent.keyboard("{4}{5}");
+
+	await expect.element(t.getHour()).toHaveTextContent("02");
+	await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+	await expect.element(t.value).toHaveTextContent("14:45:00");
+
+	// a later edit must not fall back to the hour as it was before the day period changed
+	await t.getMinute().click();
+	await userEvent.keyboard("{1}{5}");
+	await expect.element(t.value).toHaveTextContent("14:15:00");
+});
+
+it("should keep a day period toggled while the minutes of an existing value are empty", async () => {
+	const t = await setup({ value: new Time(14, 45) });
+
+	await t.getMinute().click();
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.ARROW_UP);
+	await t.getMinute().click();
+	await userEvent.keyboard("{3}{0}");
+
+	await expect.element(t.getDayPeriod()).toHaveTextContent("AM");
+	await expect.element(t.value).toHaveTextContent("02:30:00");
+});
+
+it("should switch 12 between noon and midnight while the minutes are empty", async () => {
+	const t = await setup();
+
+	await t.getHour().click();
+	await userEvent.keyboard("{1}{2}");
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.p);
+	await userEvent.keyboard(kbd.a);
+	await expect.element(t.getHour()).toHaveTextContent("12");
+	await userEvent.keyboard(kbd.p);
+	await t.getMinute().click();
+	await userEvent.keyboard("{4}{5}");
+
+	await expect.element(t.getHour()).toHaveTextContent("12");
+	await expect.element(t.value).toHaveTextContent("12:45:00");
+});
+
 function thisTimeZone(date: string): string {
 	const timezone =
 		Intl.DateTimeFormat(undefined, { timeZoneName: "short" })

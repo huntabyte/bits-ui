@@ -52,6 +52,7 @@ import {
 	getDaySegmentMaxValue,
 	getDefaultHourCycle,
 	getTypedHourFrom24HourValue,
+	setDayPeriodOfHour,
 	getValueFromSegments,
 	inferGranularity,
 	initSegmentStates,
@@ -642,18 +643,10 @@ export class DateFieldRootState {
 			} else if (part === "dayPeriod") {
 				const next = castCb(pVal) as DateAndTimeSegmentObj["dayPeriod"];
 				this.states.dayPeriod.updating = next;
-				const date = this.value.current;
-				if (date && "hour" in date) {
-					const trueHour = date.hour;
-					if (next === "AM") {
-						if (trueHour >= 12) {
-							prev.hour = `${trueHour - 12}`;
-						}
-					} else if (next === "PM") {
-						if (trueHour < 12) {
-							prev.hour = `${trueHour + 12}`;
-						}
-					}
+				// move the hour with the day period even while other segments are still empty
+				if (prev.hour !== null && next !== null) {
+					prev.hour = setDayPeriodOfHour(prev.hour, next);
+					this.states.hour.updating = prev.hour;
 				}
 				newSegmentValues = { ...prev, [part]: next };
 			} else if (part === "hour") {
