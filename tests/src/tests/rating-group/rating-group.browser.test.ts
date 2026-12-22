@@ -344,6 +344,30 @@ describe("Input Behavior", () => {
 		await expect.element(t.input).toHaveAttribute("required");
 	});
 
+	it("should not satisfy `required` until a rating is chosen", async () => {
+		const t = await setup({ required: true, name: "rating" });
+		await expect.element(t.input).toBeInvalid();
+
+		await page.getByTestId("item-2").click();
+		await expect.element(t.input).toHaveValue("3");
+		await expect.element(t.input).toBeValid();
+
+		await userEvent.keyboard(kbd.HOME);
+		await expect.element(t.input).toBeInvalid();
+	});
+
+	it("should not block submission when `required` and `readonly` without a rating", async () => {
+		const t = await setup({ required: true, readonly: true, name: "rating" });
+		await expect.element(t.input).toHaveValue("0");
+		await expect.element(t.input).toBeValid();
+	});
+
+	it("should focus the rating group when the required input is invalid", async () => {
+		const t = await setup({ required: true, name: "rating" });
+		t.input.reportValidity();
+		await expect.element(t.root).toHaveFocus();
+	});
+
 	it("should make the input disabled if the rating group is disabled", async () => {
 		const t = await setup({ disabled: true, name: "rating" });
 		await expect.element(t.input).toHaveAttribute("disabled");
