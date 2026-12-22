@@ -1125,6 +1125,17 @@ describe("select - single", () => {
 		await expectHighlighted(page.getByTestId("empty"));
 		await expectNotHighlighted(page.getByTestId("1"));
 	});
+
+	it.each(["right", "middle"] as const)(
+		"should not select an item on a %s click",
+		async (button) => {
+			const onValueChange = vi.fn();
+			const t = await openSingle({ onValueChange });
+			await page.getByTestId("1").click({ button });
+			expect(onValueChange).not.toHaveBeenCalled();
+			await expectExists(t.getContent());
+		}
+	);
 });
 
 ////////////////////////////////////
