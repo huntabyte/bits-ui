@@ -264,6 +264,38 @@ describe("Tabs", () => {
 		await expect.element(trigger3).toHaveAttribute("tabindex", "-1");
 	});
 
+	it("should keep the tab list reachable when the selected trigger is disabled", async () => {
+		const enabled = items as [Item, Item, Item];
+		const { rerender } = await render(TabsTest, { value: "2", items: enabled });
+		const [trigger1, trigger2, trigger3] = [
+			page.getByTestId("trigger-1"),
+			page.getByTestId("trigger-2"),
+			page.getByTestId("trigger-3"),
+		];
+		const disable = (...values: string[]) =>
+			rerender({
+				items: enabled.map((item) => ({ ...item, disabled: values.includes(item.value) })),
+			});
+
+		await disable("2");
+		await expect.element(trigger1).toHaveAttribute("tabindex", "0");
+		await expect.element(trigger2).toHaveAttribute("tabindex", "-1");
+		await expect.element(trigger3).toHaveAttribute("tabindex", "-1");
+
+		await disable("1", "2");
+		await expect.element(trigger1).toHaveAttribute("tabindex", "-1");
+		await expect.element(trigger3).toHaveAttribute("tabindex", "0");
+
+		await disable();
+		await expect.element(trigger2).toHaveAttribute("tabindex", "0");
+		await expect.element(trigger3).toHaveAttribute("tabindex", "-1");
+
+		await disable("2");
+		await userEvent.tab();
+		await expect.element(trigger1).toHaveFocus();
+		await expect.element(trigger1).toHaveAttribute("aria-selected", "true");
+	});
+
 	it("should ignore the triggers of a nested `Tabs.Root` when navigating with the keyboard", async () => {
 		await render(TabsNestedTest);
 
