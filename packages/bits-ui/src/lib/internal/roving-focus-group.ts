@@ -4,8 +4,7 @@ import { getDirectionalKeys } from "./get-directional-keys.js";
 import { kbd } from "./kbd.js";
 import type { Orientation } from "#lib/shared/index.js";
 import { BROWSER } from "esm-env";
-import { isHTMLElement } from "./is.js";
-import { cssEscape } from "./css-escape.js";
+import { createSubscriber } from "svelte/reactivity";
 
 type RovingFocusGroupOptions = (
 	| {
@@ -54,6 +53,15 @@ type RovingFocusGroupOptions = (
 export class RovingFocusGroup {
 	readonly #opts: RovingFocusGroupOptions;
 	readonly #currentTabStopId = box<string | null>(null);
+	#observer: MutationObserver | null = null;
+	/**
+	 * Candidates are read from the DOM, so effects that depend on them need to be told
+	 * when an item is added, removed, enabled or disabled.
+	 */
+	readonly #subscribeToCandidates = createSubscriber((update) => {
+		this.#observer = new MutationObserver(update);
+		return () => this.#observer?.disconnect();
+	});
 
 	constructor(opts: RovingFocusGroupOptions) {
 		this.#opts = opts;
@@ -142,18 +150,35 @@ export class RovingFocusGroup {
 		return itemToFocus;
 	}
 
-	getTabIndex(node: HTMLElement | null | undefined) {
+	/**
+	 * The current tab stop, or the first candidate while the current one is disabled or
+	 * missing. The current id is kept so the tab stop returns to it once it's enabled again.
+	 */
+	#getTabStop(): HTMLElement | undefined {
+		const currentTabStopId = this.#currentTabStopId.current;
 		const items = this.getCandidateNodes();
-		const anyActive = this.#currentTabStopId.current !== null;
+		return items.find((item) => item.id === currentTabStopId) ?? items[0];
+	}
 
-		if (node && !anyActive && items[0] === node) {
-			this.#currentTabStopId.current = node.id;
-			return 0;
-		} else if (node?.id === this.#currentTabStopId.current) {
-			return 0;
+	getTabIndex(node: HTMLElement | null | undefined) {
+		const rootNode = this.#opts.rootNode.current;
+		if (BROWSER && rootNode) {
+			this.#subscribeToCandidates();
+			this.#observer?.observe(rootNode, {
+				subtree: true,
+				childList: true,
+				attributeFilter: ["data-disabled"],
+			});
 		}
 
-		return -1;
+		const tabStop = this.#getTabStop();
+		if (tabStop && this.#currentTabStopId.current === null && tabStop === node) {
+			this.#currentTabStopId.current = tabStop.id;
+		}
+
+		// without any enabled candidates, the current tab stop keeps its tabindex
+		const tabStopId = tabStop?.id ?? this.#currentTabStopId.current;
+		return node?.id === tabStopId ? 0 : -1;
 	}
 
 	setCurrentTabStopId(id: string) {
@@ -161,12 +186,7 @@ export class RovingFocusGroup {
 	}
 
 	focusCurrentTabStop() {
-		const currentTabStopId = this.#currentTabStopId.current;
-		if (!currentTabStopId) return;
-		const currentTabStop = this.#opts.rootNode.current?.querySelector(
-			`#${cssEscape(currentTabStopId)}`
-		);
-		if (!currentTabStop || !isHTMLElement(currentTabStop)) return;
-		currentTabStop.focus();
+		if (!this.#currentTabStopId.current) return;
+		this.#getTabStop()?.focus();
 	}
 }
