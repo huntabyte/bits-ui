@@ -1185,6 +1185,35 @@ describe("date field", () => {
 		await expect.element(hour).toMatchTextContent("23");
 	});
 
+	it("should wrap the day arrows by the typed month while the year is empty", async () => {
+		const t = await setup({ locale: "en-US", placeholder: new CalendarDate(2026, 2, 1) });
+
+		await t.month.click();
+		await userEvent.keyboard("{0}{3}{2}{8}");
+		await t.day.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("29");
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("31");
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("01");
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(t.day).toMatchTextContent("31");
+	});
+
+	it("should not step the day arrows past the end of the typed month", async () => {
+		const t = await setup({ locale: "en-US", placeholder: new CalendarDate(2026, 12, 1) });
+
+		await t.month.click();
+		await userEvent.keyboard("{0}{4}{3}{0}");
+		await t.day.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("01");
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(t.day).toMatchTextContent("30");
+	});
+
 	it("should display and allow typing hours > 12 with sv-SE locale (24-hour format)", async () => {
 		if (navigator.userAgent.includes("WebKit")) {
 			expect(true);
