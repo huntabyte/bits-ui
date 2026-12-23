@@ -1588,6 +1588,8 @@ export class SelectItemState {
 		if (e.defaultPrevented || !this.opts.ref.current) return;
 		const press = this.root.pressedItem;
 		this.root.pressedItem = null;
+		// only the primary button selects, as on the trigger
+		if (e.button !== 0) return;
 		// released on another item without the pointer moving: the list moved under it
 		if (
 			press &&
