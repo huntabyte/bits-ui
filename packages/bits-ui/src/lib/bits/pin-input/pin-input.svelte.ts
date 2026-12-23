@@ -416,7 +416,15 @@ export class PinInputRootState {
 	oninput = (e: BitsEvent<InputEvent, HTMLInputElement>) => {
 		const newValue = e.currentTarget.value.slice(0, this.opts.maxLength.current);
 		if (newValue.length > 0 && this.#regexPattern && !this.#regexPattern.test(newValue)) {
-			e.preventDefault();
+			// `input` events can't be cancelled, so put the previous value and selection back.
+			// deletions are left alone so a value that already fails the pattern can be cleared
+			const input = e.currentTarget;
+			const isDeleting = e.inputType?.startsWith("delete");
+			if (!isDeleting && input.value !== this.opts.value.current) {
+				input.value = this.opts.value.current;
+				const [start, end, direction] = this.#prevInputMetadata.prev;
+				input.setSelectionRange(start, end, direction);
+			}
 			return;
 		}
 
