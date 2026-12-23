@@ -131,6 +131,14 @@ describe("date field", () => {
 		await expectExists(page.getByTestId("dayPeriod"));
 	});
 
+	it("should show the day period of a PM value in locales that don't write it as PM", async () => {
+		await setup({
+			locale: "en-AU",
+			value: new CalendarDateTime(2026, 3, 10, 14, 45),
+		});
+		await expect.element(page.getByTestId("dayPeriod")).toHaveTextContent("pm");
+	});
+
 	it("should focus first segment on label click", async () => {
 		const t = await setup();
 		await t.label.click();
@@ -1323,6 +1331,52 @@ describe("date field", () => {
 			await expect.element(t.hour).toMatchTextContent("01");
 			await expect.element(t.dayPeriod).toMatchTextContent("PM");
 			await expect.element(t.value).toMatchTextContent("2026-03-11T13:30");
+		});
+
+		async function setupEmpty() {
+			const t = await setup({ granularity: "minute" });
+			const { getHour, getMinute, getDayPeriod } = getTimeSegments(page.getByTestId);
+			await t.month.click();
+			await userEvent.keyboard("{0}{3}{1}{0}{2}{0}{2}{6}");
+			return { ...t, hour: getHour(), minute: getMinute(), dayPeriod: getDayPeriod() };
+		}
+
+		it("should keep a day period chosen before the minutes are typed", async () => {
+			const t = await setupEmpty();
+
+			await t.hour.click();
+			await userEvent.keyboard("{0}{2}");
+			await t.dayPeriod.click();
+			await userEvent.keyboard(kbd.p);
+			await expect.element(t.dayPeriod).toHaveTextContent("PM");
+			await t.minute.click();
+			await userEvent.keyboard("{4}{5}");
+
+			await expect.element(t.hour).toHaveTextContent("02");
+			await expect.element(t.dayPeriod).toHaveTextContent("PM");
+			await expect.element(t.value).toHaveTextContent("2026-03-10T14:45:00");
+
+			// a later edit must not fall back to the hour as it was before the day period changed
+			await t.minute.click();
+			await userEvent.keyboard("{1}{5}");
+			await expect.element(t.value).toHaveTextContent("2026-03-10T14:15:00");
+		});
+
+		it("should switch 12 between noon and midnight while the minutes are empty", async () => {
+			const t = await setupEmpty();
+
+			await t.hour.click();
+			await userEvent.keyboard("{1}{2}");
+			await t.dayPeriod.click();
+			await userEvent.keyboard(kbd.p);
+			await userEvent.keyboard(kbd.a);
+			await expect.element(t.hour).toHaveTextContent("12");
+			await userEvent.keyboard(kbd.p);
+			await expect.element(t.hour).toHaveTextContent("12");
+			await t.minute.click();
+			await userEvent.keyboard("{4}{5}");
+
+			await expect.element(t.value).toHaveTextContent("2026-03-10T12:45:00");
 		});
 	});
 
