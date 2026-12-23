@@ -186,3 +186,14 @@ it("should ignore the triggers of a nested `Menubar.Root` when navigating with t
 	await userEvent.keyboard(kbd.ARROW_RIGHT);
 	await expect.element(innerTrigger1).toHaveFocus();
 });
+
+it("should move the tab stop when the current trigger becomes disabled", async () => {
+	const t = await setup();
+	await expect.element(t.getTrigger("1")).toHaveAttribute("tabindex", "0");
+
+	await t.rerender({ one: { triggerProps: { disabled: true } } });
+	await expect.element(t.getTrigger("2")).toHaveAttribute("tabindex", "0");
+	(page.getByTestId("previous-button").element() as HTMLElement).focus();
+	await userEvent.keyboard(kbd.TAB);
+	await expect.element(t.getTrigger("2")).toHaveFocus();
+});

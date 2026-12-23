@@ -149,6 +149,24 @@ describe("Toolbar", () => {
 		await expect.element(t.groupSingleItemRight).toBeDisabled();
 	});
 
+	it("should move the tab stop when the current one becomes disabled and return it once enabled", async () => {
+		const t = await render(ToolbarTest, {});
+		const bold = page.getByTestId("group-multiple-bold");
+		const left = page.getByTestId("group-single-left");
+		await expect.element(bold).toHaveAttribute("tabindex", "0");
+
+		await t.rerender({ multipleProps: { disabled: true } });
+		await expect.element(left).toHaveAttribute("tabindex", "0");
+		await expect.element(bold).toHaveAttribute("tabindex", "-1");
+		(page.getByTestId("align-binding").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.TAB);
+		await expect.element(left).toHaveFocus();
+
+		await t.rerender({ multipleProps: { disabled: false } });
+		await expect.element(bold).toHaveAttribute("tabindex", "0");
+		await expect.element(left).toHaveAttribute("tabindex", "-1");
+	});
+
 	it("should fire the `onChange` callback when changing", async () => {
 		let newMultipleValue;
 		function multipleOnValueChange(next: string[] | undefined) {
