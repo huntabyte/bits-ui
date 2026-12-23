@@ -1,4 +1,4 @@
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { attachRef, type ReadableBoxedValues, type WritableBoxedValues } from "svelte-toolbelt";
 import { Context, watch } from "runed";
 import type { TabsActivationMode } from "./types.js";
@@ -52,6 +52,8 @@ export class TabsRootState {
 	readonly valueToTriggerId = new SvelteMap<string, string>();
 	// holds the content ID for each value to associate it with the trigger
 	readonly valueToContentId = new SvelteMap<string, string>();
+	// values of the triggers that are disabled and so cannot take focus
+	readonly disabledValues = new SvelteSet<string>();
 
 	constructor(opts: TabsRootStateOpts) {
 		this.opts = opts;
@@ -219,8 +221,21 @@ export class TabsTriggerState {
 		});
 
 		$effect(() => {
+			if (!this.#isDisabled) return;
+			const value = this.opts.value.current;
+			this.root.disabledValues.add(value);
+			return () => this.root.disabledValues.delete(value);
+		});
+
+		$effect(() => {
 			this.root.triggerIds.length;
-			if (this.#isActive || !this.root.opts.value.current) {
+			// the fallback tab stop moves when any trigger is disabled or enabled
+			this.root.disabledValues.size;
+			if (this.root.disabledValues.has(this.root.opts.value.current)) {
+				// the selected trigger cannot take focus, so the first enabled one does
+				const [firstEnabled] = this.root.rovingFocusGroup.getCandidateNodes();
+				this.#tabIndex = firstEnabled && firstEnabled === this.opts.ref.current ? 0 : -1;
+			} else if (this.#isActive || !this.root.opts.value.current) {
 				this.#tabIndex = 0;
 			} else {
 				this.#tabIndex = -1;
