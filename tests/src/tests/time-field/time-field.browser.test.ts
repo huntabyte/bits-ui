@@ -762,6 +762,14 @@ it("should render a hidden input if the `name` prop is passed", async () => {
 	await expect.element(t.getHiddenInput()).toHaveAttribute("aria-hidden", "true");
 });
 
+it("should disable the hidden input when the `disabled` prop is set to true", async () => {
+	const t = await setup({
+		name: "time-field",
+		disabled: true,
+	});
+	await expect.element(t.getHiddenInput()).toBeDisabled();
+});
+
 it("should not render a hidden input if the name prop isn't passed", async () => {
 	const t = await setup();
 	await expect.element(t.getHiddenInput()).toBeNull();

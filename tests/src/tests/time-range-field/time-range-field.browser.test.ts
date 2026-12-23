@@ -234,6 +234,20 @@ it("should render an input for the start and end", async () => {
 	await expect.element(t.end.getHiddenInput()).toBeInTheDocument();
 });
 
+it("should disable both hidden inputs when the `disabled` prop is set to true", async () => {
+	const t = await setup({
+		disabled: true,
+		startProps: {
+			name: "start-hidden-input",
+		},
+		endProps: {
+			name: "end-hidden-input",
+		},
+	});
+	await expect.element(t.start.getHiddenInput()).toBeDisabled();
+	await expect.element(t.end.getHiddenInput()).toBeDisabled();
+});
+
 it("should populate calendar date with keyboard", async () => {
 	const t = await setup({ value: time });
 
