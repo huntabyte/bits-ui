@@ -241,6 +241,55 @@ it("should ignore keys that do not match the pattern", async () => {
 	await expect.element(t.hiddenInput).toHaveValue("1");
 });
 
+it("should keep accepting input after non-matching text arrives without a keydown", async () => {
+	const t = await setup({
+		pattern: REGEXP_ONLY_DIGITS,
+	});
+
+	await t.hiddenInput.click();
+	await userEvent.keyboard("12");
+	// inserts text without a `keydown`, like an input method or dictation
+	document.execCommand("insertText", false, "a");
+	await expect.element(t.hiddenInput).toHaveValue("12");
+
+	await userEvent.keyboard("3456");
+	await expect.element(t.hiddenInput).toHaveValue("123456");
+	await expect.element(t.binding).toMatchTextContent("123456");
+});
+
+it("should keep the selected slot after rejecting non-matching text", async () => {
+	const t = await setup({
+		pattern: REGEXP_ONLY_DIGITS,
+	});
+
+	await t.hiddenInput.click();
+	await userEvent.keyboard("1234");
+	await userEvent.keyboard(kbd.ARROW_LEFT);
+	await expect.element(t.cells[3]).toHaveAttribute("data-active");
+	await userEvent.keyboard(kbd.ARROW_LEFT);
+	await expect.element(t.cells[2]).toHaveAttribute("data-active");
+
+	document.execCommand("insertText", false, "a");
+	await expect.element(t.hiddenInput).toHaveValue("1234");
+
+	await userEvent.keyboard("9");
+	await expect.element(t.hiddenInput).toHaveValue("1294");
+});
+
+it("should allow deleting an initial value that does not match the pattern", async () => {
+	const t = await setup({
+		pattern: REGEXP_ONLY_DIGITS,
+		value: "1a2b",
+	});
+
+	await t.hiddenInput.click();
+	for (const remaining of ["1a2", "1a", "1", ""]) {
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.hiddenInput).toHaveValue(remaining);
+	}
+	await expect.element(t.binding).toMatchTextContent("");
+});
+
 it("should allow pasting numbers that match the pattern", async () => {
 	const mockComplete = vi.fn();
 	const mockClipboard = "123456";
