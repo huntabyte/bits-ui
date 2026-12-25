@@ -982,6 +982,13 @@ abstract class BaseNumericSegmentState {
 		}
 	}
 
+	// the day has to wrap at the end of the typed month, not the placeholder month
+	#getDateRef(placeholder: DateValue): DateValue {
+		return isDateSegmentPart(this.part)
+			? getDateRefForPart(this.part, placeholder, this.root.segmentValues)
+			: placeholder;
+	}
+
 	#handleArrowUp(placeholder: DateValue) {
 		const stateKey = this.part as keyof typeof this.root.states;
 		if (stateKey in this.root.states) {
@@ -995,7 +1002,7 @@ abstract class BaseNumericSegmentState {
 				this.announcer.announce(this.#getAnnouncement(next as number));
 				return this.#formatValue(next as number);
 			}
-			const current = placeholder.set({
+			const current = this.#getDateRef(placeholder).set({
 				[this.part]: Number.parseInt(prev),
 			});
 			// @ts-expect-error this is a part
@@ -1018,7 +1025,7 @@ abstract class BaseNumericSegmentState {
 				this.announcer.announce(this.#getAnnouncement(next as number));
 				return this.#formatValue(next as number);
 			}
-			const current = placeholder.set({
+			const current = this.#getDateRef(placeholder).set({
 				[this.part]: Number.parseInt(prev),
 			});
 			// @ts-expect-error this is a part
