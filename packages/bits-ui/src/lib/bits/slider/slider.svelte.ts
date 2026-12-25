@@ -198,7 +198,10 @@ class SliderSingleRootState extends SliderBaseRootState {
 		onMountEffect(() => {
 			return executeCallbacks(
 				on(this.domContext.getDocument(), "pointerdown", this.handlePointerDown),
-				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp),
+				// capture: an element that stops `pointerup` must not leave the drag active
+				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp, {
+					capture: true,
+				}),
 				on(this.domContext.getDocument(), "pointermove", this.handlePointerMove),
 				on(this.domContext.getDocument(), "pointerleave", this.handlePointerUp)
 			);
@@ -467,7 +470,10 @@ class SliderMultiRootState extends SliderBaseRootState {
 		onMountEffect(() => {
 			return executeCallbacks(
 				on(this.domContext.getDocument(), "pointerdown", this.handlePointerDown),
-				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp),
+				// capture: an element that stops `pointerup` must not leave the drag active
+				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp, {
+					capture: true,
+				}),
 				on(this.domContext.getDocument(), "pointermove", this.handlePointerMove),
 				on(this.domContext.getDocument(), "pointerleave", this.handlePointerUp)
 			);

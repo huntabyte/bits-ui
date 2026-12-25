@@ -1256,3 +1256,44 @@ describe("layout changes", () => {
 		}
 	);
 });
+
+describe("pointer release (#2377)", () => {
+	type OnValueCommit = (value: number | number[]) => void;
+	it.each([
+		{
+			type: "single",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderManyStepsTest, { max: 100, value: 50, onValueCommit }),
+		},
+		{
+			type: "multiple",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderMultiTest, { value: [50], onValueCommit }),
+		},
+	])("ends the $type drag when an element stops pointerup from bubbling", async ({ setup }) => {
+		const onValueCommit = vi.fn<OnValueCommit>();
+		await setup(onValueCommit);
+		const root = page.getByTestId("root").element() as HTMLElement;
+		// the multiple test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const thumb = page.getByTestId("thumb");
+		const { left, width } = root.getBoundingClientRect();
+		const at = (ratio: number) => ({ bubbles: true, clientX: left + width * ratio });
+
+		const panel = document.createElement("div");
+		panel.addEventListener("pointerup", (e) => e.stopPropagation());
+		document.body.appendChild(panel);
+		try {
+			const down = new PointerEvent("pointerdown", { ...at(0.5), buttons: 1 });
+			thumb.element().dispatchEvent(down);
+			document.dispatchEvent(new PointerEvent("pointermove", { ...at(0.7), buttons: 1 }));
+			panel.dispatchEvent(new PointerEvent("pointerup", at(0.7)));
+			document.dispatchEvent(new PointerEvent("pointermove", at(0.2)));
+
+			await expect.element(thumb).toHaveAttribute("aria-valuenow", "70");
+			expect(onValueCommit).toHaveBeenCalledTimes(1);
+		} finally {
+			panel.remove();
+		}
+	});
+});
