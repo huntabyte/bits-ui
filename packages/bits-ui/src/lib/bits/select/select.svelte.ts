@@ -170,13 +170,21 @@ abstract class SelectBaseRootState {
 		// scrollable ancestor
 		const nodeRect = node.getBoundingClientRect();
 		const viewportRect = viewport.getBoundingClientRect();
+		// Rects include the content's opening scale, but scrollTop uses layout pixels.
+		const height = viewport.offsetHeight;
+		if (!height || !viewportRect.height) return;
+		const scaleY =
+			Math.round(viewportRect.height) === height ? 1 : viewportRect.height / height;
 		if (this.opts.scrollAlignment.current === "center") {
 			viewport.scrollTop +=
-				nodeRect.top + nodeRect.height / 2 - (viewportRect.top + viewportRect.height / 2);
+				(nodeRect.top +
+					nodeRect.height / 2 -
+					(viewportRect.top + viewportRect.height / 2)) /
+				scaleY;
 		} else if (nodeRect.top < viewportRect.top) {
-			viewport.scrollTop -= viewportRect.top - nodeRect.top;
+			viewport.scrollTop -= (viewportRect.top - nodeRect.top) / scaleY;
 		} else if (nodeRect.bottom > viewportRect.bottom) {
-			viewport.scrollTop += nodeRect.bottom - viewportRect.bottom;
+			viewport.scrollTop += (nodeRect.bottom - viewportRect.bottom) / scaleY;
 		}
 	}
 
