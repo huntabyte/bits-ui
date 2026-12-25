@@ -12,7 +12,7 @@
 </script>
 
 {#if isStatic}
-	<FloatingLayerContentStatic {content} {onPlaced} />
+	<FloatingLayerContentStatic {content} {onPlaced} enabled={restProps.enabled} />
 {:else}
 	<FloatingLayerContent {content} {onPlaced} {...restProps} />
 {/if}
