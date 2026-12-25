@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import TouchOutsideStopPropagationTest from "./touch-outside-stop-propagation-test.svelte";
 import PopoverSiblingsTest from "../popover/popover-siblings-test.svelte";
+import PopoverTest from "../popover/popover-test.svelte";
 import { expectExists, expectNotExists, waitForDismissibleLayer } from "../browser-utils";
 
 function dispatch(target: Element, type: "pointerdown" | "pointerup" | "click") {
@@ -46,6 +47,24 @@ describe("dismissible layer - touch outside click", () => {
 		await expectNotExists(page.getByTestId("content"));
 		// the capture-phase backup runs as a task; it must not dismiss a second time
 		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(onInteractOutside).toHaveBeenCalledTimes(1);
+	});
+
+	it("dismisses on a tap whose target prevents the click", async () => {
+		const onInteractOutside = vi.fn();
+		await render(PopoverTest, { contentProps: { onInteractOutside } });
+		await page.getByTestId("trigger").click();
+		await expectExists(page.getByTestId("content"));
+		await waitForDismissibleLayer(page.getByTestId("content"));
+		const target = page.getByTestId("outside").element();
+		// like a link handled by a client-side router
+		target.addEventListener("click", (e) => e.preventDefault());
+
+		dispatch(target, "pointerdown");
+		dispatch(target, "pointerup");
+		dispatch(target, "click");
+
+		await expectNotExists(page.getByTestId("content"));
 		expect(onInteractOutside).toHaveBeenCalledTimes(1);
 	});
 
