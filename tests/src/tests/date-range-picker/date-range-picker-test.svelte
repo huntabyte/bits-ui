@@ -1,12 +1,16 @@
 <script lang="ts" module>
 	import {
 		DateRangePicker,
+		type DateRangePickerContentProps,
 		type DateRangePickerInputProps,
 		type WithoutChildrenOrChild,
 	} from "bits-ui";
 	export type DateRangePickerTestProps = WithoutChildrenOrChild<DateRangePicker.RootProps> & {
 		startProps?: Omit<DateRangePickerInputProps, "type">;
 		endProps?: Omit<DateRangePickerInputProps, "type">;
+		contentProps?: WithoutChildrenOrChild<DateRangePickerContentProps>;
+		/** Store `undefined` instead of an incomplete range. */
+		unsetIncomplete?: boolean;
 	};
 </script>
 
@@ -17,6 +21,8 @@
 		open = false,
 		startProps,
 		endProps,
+		contentProps,
+		unsetIncomplete = false,
 		...restProps
 	}: DateRangePickerTestProps = $props();
 
@@ -35,7 +41,14 @@
 	<div data-testid="end-value">{String(value?.end)}</div>
 	<button onclick={clear}>clear</button>
 	<button onclick={() => (open = !open)}>toggle open</button>
-	<DateRangePicker.Root bind:value bind:placeholder bind:open {...restProps}>
+	<DateRangePicker.Root
+		bind:value={
+			() => value, (v) => (value = unsetIncomplete && !(v?.start && v.end) ? undefined : v)
+		}
+		bind:placeholder
+		bind:open
+		{...restProps}
+	>
 		<DateRangePicker.Label data-testid="label">Rental Days</DateRangePicker.Label>
 		{#each ["start", "end"] as const as type (type)}
 			{@const inputProps = type === "start" ? startProps : endProps}
@@ -54,7 +67,7 @@
 		{/each}
 
 		<DateRangePicker.Trigger data-testid="trigger">Open</DateRangePicker.Trigger>
-		<DateRangePicker.Content data-testid="content">
+		<DateRangePicker.Content data-testid="content" {...contentProps}>
 			<DateRangePicker.Calendar data-testid="calendar">
 				{#snippet children({ months, weekdays })}
 					<DateRangePicker.Header data-testid="header">
