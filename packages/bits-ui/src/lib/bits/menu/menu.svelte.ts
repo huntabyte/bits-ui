@@ -1963,6 +1963,9 @@ export class ContextMenuTriggerState {
 		getBoundingClientRect: () => DOMRect.fromRect({ width: 0, height: 0, ...this.#point }),
 	});
 	#longPressTimer: number | null = null;
+	#pressStart = { x: 0, y: 0 };
+	// the current press opened the menu, so its click is used up
+	#longPressed = false;
 
 	constructor(opts: ContextMenuTriggerStateOpts, parentMenu: MenuMenuState) {
 		this.opts = opts;
@@ -1973,6 +1976,7 @@ export class ContextMenuTriggerState {
 		this.onpointermove = this.onpointermove.bind(this);
 		this.onpointercancel = this.onpointercancel.bind(this);
 		this.onpointerup = this.onpointerup.bind(this);
+		this.onclickcapture = this.onclickcapture.bind(this);
 
 		watch(
 			() => this.#point,
@@ -2016,17 +2020,21 @@ export class ContextMenuTriggerState {
 	}
 
 	onpointerdown(e: BitsPointerEvent) {
+		this.#longPressed = false;
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
 		this.#clearLongPressTimer();
-		this.#longPressTimer = getWindow(this.opts.ref.current).setTimeout(
-			() => this.#handleOpen(e),
-			700
-		);
+		this.#pressStart = { x: e.clientX, y: e.clientY };
+		this.#longPressTimer = getWindow(this.opts.ref.current).setTimeout(() => {
+			this.#longPressed = true;
+			this.#handleOpen(e);
+		}, 700);
 	}
 
 	onpointermove(e: BitsPointerEvent) {
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
-		this.#clearLongPressTimer();
+		// a held finger is never perfectly still; 10px matches iOS's allowableMovement
+		const { x, y } = this.#pressStart;
+		if (Math.hypot(e.clientX - x, e.clientY - y) > 10) this.#clearLongPressTimer();
 	}
 
 	onpointercancel(e: BitsPointerEvent) {
@@ -2037,6 +2045,15 @@ export class ContextMenuTriggerState {
 	onpointerup(e: BitsPointerEvent) {
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
 		this.#clearLongPressTimer();
+		if (this.#longPressed) e.preventDefault();
+	}
+
+	onclickcapture(e: BitsMouseEvent) {
+		// detail is 0 for keyboard and programmatic clicks, which are not the press's
+		if (!this.#longPressed || e.detail === 0) return;
+		this.#longPressed = false;
+		e.preventDefault();
+		e.stopPropagation();
 	}
 
 	readonly props = $derived.by(
@@ -2052,6 +2069,7 @@ export class ContextMenuTriggerState {
 				onpointermove: this.onpointermove,
 				onpointercancel: this.onpointercancel,
 				onpointerup: this.onpointerup,
+				onclickcapture: this.onclickcapture,
 				oncontextmenu: this.oncontextmenu,
 				...this.attachment,
 			}) as const
