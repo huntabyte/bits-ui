@@ -434,6 +434,35 @@ it("should default the first day of the week to the locale's first day of the we
 	await expect.element(page.getByTestId("weekday-1-0").element()).toMatchTextContent("lun.");
 });
 
+describe("readonly", () => {
+	it("should not start a range when `readonly` is `true`", async () => {
+		await setup({ placeholder: new CalendarDate(1980, 1, 1), readonly: true });
+		await expect.element(page.getByTestId("grid-1")).toHaveAttribute("aria-readonly", "true");
+
+		const day = page.getByTestId("date-1-5");
+		await day.click();
+		await expect.element(day).toHaveFocus();
+		await userEvent.keyboard(kbd.ENTER);
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		await expect.element(page.getByTestId("date-1-6")).toHaveFocus();
+		await userEvent.keyboard(kbd.SPACE);
+
+		await expect.element(page.getByTestId("start-value")).toMatchTextContent("undefined");
+		await expect.element(page.getByTestId("end-value")).toMatchTextContent("undefined");
+	});
+
+	it("should keep the selected range when `readonly` is `true`", async () => {
+		const t = await setup({ value: calendarDateRange, readonly: true });
+
+		await page.getByTestId("date-1-10").click();
+		await page.getByTestId("date-1-25").click();
+
+		await expect.element(page.getByTestId("start-value")).toMatchTextContent("1980-01-20");
+		await expect.element(page.getByTestId("end-value")).toMatchTextContent("1980-01-25");
+		expect(t.getSelectedDays()).toHaveLength(6);
+	});
+});
+
 describe("minDays and maxDays constraints", () => {
 	it("should reset range when selection violates minDays constraint", async () => {
 		await setup({

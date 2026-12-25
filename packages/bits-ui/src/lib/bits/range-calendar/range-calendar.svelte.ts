@@ -560,7 +560,13 @@ export class RangeCalendarRootState {
 	}
 
 	handleCellClick(e: Event, date: DateValue) {
-		if (this.isDateDisabled(date) || this.isDateUnavailable(date)) return;
+		if (
+			this.opts.readonly.current ||
+			this.isDateDisabled(date) ||
+			this.isDateUnavailable(date)
+		) {
+			return;
+		}
 		const prevLastPressedDate = this.lastPressedDateValue;
 		this.lastPressedDateValue = date;
 
