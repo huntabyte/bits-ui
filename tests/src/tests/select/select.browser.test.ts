@@ -5,6 +5,7 @@ import { getTestId } from "../helpers/select.js";
 import { getTestKbd } from "../utils.js";
 import type { SelectForceMountTestProps } from "./select-force-mount-test.svelte";
 import SelectForceMountTest from "./select-force-mount-test.svelte";
+import SelectStaticForceMountTest from "./select-static-force-mount-test.svelte";
 import type { SelectMultipleTestProps } from "./select-multi-test.svelte";
 import SelectMultiTest from "./select-multi-test.svelte";
 import type { Item, SelectSingleTestProps } from "./select-test.svelte";
@@ -936,6 +937,25 @@ describe("select - single", () => {
 		await sleep(100);
 
 		expect(viewport.scrollTop).toBeGreaterThanOrEqual(bottom - 20);
+	});
+
+	it("should scroll to the selection each time force-mounted static content opens", async () => {
+		await render(SelectStaticForceMountTest);
+
+		for (let i = 0; i < 2; i++) {
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("viewport"));
+			await vi.waitFor(() => {
+				const viewport = page.getByTestId("viewport").element().getBoundingClientRect();
+				const selected = page.getByTestId("item-40").element().getBoundingClientRect();
+				expect(selected.top).toBeGreaterThanOrEqual(viewport.top);
+				expect(selected.bottom).toBeLessThanOrEqual(viewport.bottom);
+			});
+			await expectExists(page.getByTestId("scroll-up-button"));
+			await expectExists(page.getByTestId("scroll-down-button"));
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("viewport"));
+		}
 	});
 
 	it("should still scroll the selected item into view when opening", async () => {
