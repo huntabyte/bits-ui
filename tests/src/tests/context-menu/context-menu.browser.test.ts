@@ -704,3 +704,72 @@ it("should leave only the last menu open after rapid right clicks across trigger
 		.toBe(1);
 	await expectExists(page.getByTestId(`content-${order.at(-1)}`));
 });
+
+function touch(el: Element, type: string, x: number, y = 0) {
+	const init = { pointerType: "touch", pointerId: 1, clientX: x, clientY: y, bubbles: true };
+	return el.dispatchEvent(new PointerEvent(type, { ...init, cancelable: true }));
+}
+
+const longPressDelay = () => new Promise((resolve) => setTimeout(resolve, 800));
+
+it("should open on a touch hold that jitters by up to 10px", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	touch(trigger, "pointerdown", 20, 20);
+	touch(trigger, "pointermove", 23, 24);
+	touch(trigger, "pointermove", 26, 28);
+	await longPressDelay();
+	await expectExists(t.getContent());
+});
+
+it("should not open when a touch moves more than 10px before the hold ends", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	touch(trigger, "pointerdown", 20, 20);
+	touch(trigger, "pointermove", 20, 31);
+	touch(trigger, "pointermove", 20, 20);
+	await longPressDelay();
+	await expectNotExists(t.getContent());
+});
+
+it("should swallow the click that follows a long press, and only that one", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	const child = trigger.appendChild(document.createElement("a"));
+	child.href = "#somewhere";
+	const onClick = vi.fn((e: Event) => e.preventDefault());
+	child.addEventListener("click", onClick);
+	onTestFinished(() => child.remove());
+	const tapClick = () =>
+		child.dispatchEvent(
+			new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+		);
+
+	touch(child, "pointerdown", 20);
+	await longPressDelay();
+	await expectExists(t.getContent());
+
+	expect(touch(child, "pointerup", 20)).toBe(false);
+	expect(tapClick()).toBe(false);
+	expect(onClick).not.toHaveBeenCalled();
+
+	// an ordinary tap afterwards goes through
+	touch(child, "pointerdown", 20);
+	expect(touch(child, "pointerup", 20)).toBe(true);
+	tapClick();
+	expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+it("should not swallow a keyboard click when a long press got no click of its own", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element() as HTMLElement;
+	const onClick = vi.fn();
+	trigger.addEventListener("click", onClick);
+	onTestFinished(() => trigger.removeEventListener("click", onClick));
+
+	touch(trigger, "pointerdown", 20);
+	await longPressDelay();
+	touch(trigger, "pointerup", 20);
+	trigger.click();
+	expect(onClick).toHaveBeenCalledTimes(1);
+});
