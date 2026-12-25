@@ -728,6 +728,7 @@ export class TimeFieldHiddenInputState {
 				name: this.root.name,
 				value: this.isoValue,
 				required: this.root.required.current,
+				disabled: this.root.disabled.current,
 			}) as const
 	);
 }
