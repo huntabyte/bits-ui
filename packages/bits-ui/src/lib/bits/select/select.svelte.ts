@@ -133,6 +133,11 @@ abstract class SelectBaseRootState {
 	 * pointer before the release, which then lands on a neighbouring item.
 	 */
 	pressedItem: { item: SelectItemState; x: number; y: number } | null = null;
+	/**
+	 * A scroll button can unmount under a held pointer once the list reaches its end,
+	 * so the release lands on the item that takes its place and must not select it.
+	 */
+	pressedScrollButton = false;
 	isCombobox = false;
 	domContext = new DOMContext(() => null);
 
@@ -152,6 +157,7 @@ abstract class SelectBaseRootState {
 			if (!this.opts.open.current) {
 				this.setHighlightedNode(null);
 				this.pressedItem = null;
+				this.pressedScrollButton = false;
 			}
 		});
 	}
@@ -1365,6 +1371,7 @@ export class SelectContentState {
 	// every press starts fresh, so a press that ended off an item isn't reused
 	onpointerdowncapture = () => {
 		this.root.pressedItem = null;
+		this.root.pressedScrollButton = false;
 	};
 
 	readonly #styles = $derived.by(() => {
@@ -1588,6 +1595,12 @@ export class SelectItemState {
 		if (e.defaultPrevented || !this.opts.ref.current) return;
 		const press = this.root.pressedItem;
 		this.root.pressedItem = null;
+		// the press began on a scroll button that has since unmounted: not a selection
+		if (this.root.pressedScrollButton) {
+			this.root.pressedScrollButton = false;
+			e.preventDefault();
+			return;
+		}
 		// only the primary button selects, as on the trigger
 		if (e.button !== 0) return;
 		// released on another item without the pointer moving: the list moved under it
@@ -1841,6 +1854,11 @@ export class SelectScrollButtonImplState {
 	}
 
 	onpointerdown(_: BitsPointerEvent) {
+		this.root.pressedScrollButton = true;
+		this.startAutoScroll();
+	}
+
+	startAutoScroll() {
 		if (this.autoScrollTimer !== null || !this.root.opts.open.current) return;
 		this.content.userHasScrolled = true;
 		const autoScroll = (tick: number) => {
@@ -1856,8 +1874,8 @@ export class SelectScrollButtonImplState {
 		);
 	}
 
-	onpointermove(e: BitsPointerEvent) {
-		this.onpointerdown(e);
+	onpointermove(_: BitsPointerEvent) {
+		this.startAutoScroll();
 	}
 
 	onpointerleave(_: BitsPointerEvent) {

@@ -1059,6 +1059,30 @@ describe("select - single", () => {
 				.closest<HTMLElement>("[role=option]")!;
 		}
 
+		it("should not select an item when a press on the scroll down button ends on it after the button unmounts", async () => {
+			await render(SelectScrollButtonsTest);
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("content"));
+			await sleep(100);
+			const downButton = page.getByTestId("scroll-down-button").element();
+			const rect = downButton.getBoundingClientRect();
+			const point = {
+				clientX: rect.left + rect.width / 2,
+				clientY: rect.top + rect.height / 2,
+			};
+			downButton.dispatchEvent(mousePointer("pointerdown", point));
+
+			// the list reaches its end and the button unmounts under the pointer
+			const viewport = page.getByTestId("viewport").element() as HTMLElement;
+			viewport.scrollTop = viewport.scrollHeight;
+			await expectNotExists(page.getByTestId("scroll-down-button"));
+			await sleep(100);
+
+			itemAt(point).dispatchEvent(mousePointer("pointerup", point));
+			await expectExists(page.getByTestId("content"));
+			await expect.element(page.getByTestId("trigger")).toMatchTextContent(/^Open Listbox$/);
+		});
+
 		it("should select the pressed item when the list scrolls under a still pointer", async () => {
 			const point = await pressItem("item-3");
 			const viewport = page.getByTestId("viewport").element() as HTMLElement;
