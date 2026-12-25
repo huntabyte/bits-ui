@@ -1,5 +1,35 @@
 # bits-ui
 
+## 2.24.4
+
+### Patch Changes
+
+- fix(DateField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2357](https://github.com/huntabyte/bits-ui/pull/2357))
+
+- fix(DateField): wrap the day arrow keys at the end of the typed month instead of the placeholder month ([#2375](https://github.com/huntabyte/bits-ui/pull/2375))
+
+- fix(DateField): only switch the day period to PM when `P` is pressed ([#2360](https://github.com/huntabyte/bits-ui/pull/2360))
+
+- fix(DateField, TimeField): disable the hidden input when the field is disabled ([#2371](https://github.com/huntabyte/bits-ui/pull/2371))
+
+- fix(TimeField, DateField): keep a day period chosen before every segment is filled ([#2366](https://github.com/huntabyte/bits-ui/pull/2366))
+
+- fix(PinInput): restore the input when non-matching text arrives without a `keydown` ([#2373](https://github.com/huntabyte/bits-ui/pull/2373))
+
+- fix(RangeCalendar, DateRangePicker): don't change the selected range when `readonly` is set ([#2376](https://github.com/huntabyte/bits-ui/pull/2376))
+
+- fix(RatingGroup): block form submission when `required` and no rating is chosen ([#2362](https://github.com/huntabyte/bits-ui/pull/2362))
+
+- fix(RadioGroup, Toolbar, ToggleGroup, Menubar): keep the group reachable with Tab when the item holding the tab stop is disabled ([#2369](https://github.com/huntabyte/bits-ui/pull/2369))
+
+- fix(Select, Combobox): don't select an item on a right or middle click ([#2364](https://github.com/huntabyte/bits-ui/pull/2364))
+
+- fix(Slider): end the drag when an element under the pointer stops `pointerup` from bubbling ([#2378](https://github.com/huntabyte/bits-ui/pull/2378))
+
+- fix(Tabs): keep the tab list reachable by keyboard when the selected trigger is disabled ([#2368](https://github.com/huntabyte/bits-ui/pull/2368))
+
+- fix(TimeField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2358](https://github.com/huntabyte/bits-ui/pull/2358))
+
 ## 2.24.3
 
 ### Patch Changes
