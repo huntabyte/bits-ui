@@ -32,6 +32,7 @@
 
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger
+		aria-label="More page options"
 		class="border-input inline-flex size-8 items-center justify-center rounded-r-md border text-sm font-medium text-foreground select-none hover:bg-muted active:scale-[0.98]"
 	>
 		<CaretDown class="size-4 text-foreground" />
