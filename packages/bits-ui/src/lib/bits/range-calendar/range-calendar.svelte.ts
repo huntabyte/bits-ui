@@ -53,6 +53,7 @@ import {
 	toDate,
 } from "#lib/internal/date-time/utils.js";
 import type { WeekStartsOn } from "#lib/shared/date/types.js";
+import type { CalendarAnnouncements } from "../calendar/types.js";
 import { onMount, untrack } from "svelte";
 
 const RangeCalendarCellContext = new Context<RangeCalendarCellState>("RangeCalendar.Cell");
@@ -90,6 +91,7 @@ interface RangeCalendarRootStateOpts
 			 * is selected. It is not intended to be used by the user.
 			 */
 			onRangeSelect?: () => void;
+			announcements?: CalendarAnnouncements | undefined;
 			monthFormat: Intl.DateTimeFormatOptions["month"] | ((month: number) => string);
 			yearFormat: Intl.DateTimeFormatOptions["year"] | ((year: number) => string);
 		}> {
@@ -542,19 +544,27 @@ export class RangeCalendarRootState {
 	}
 
 	#announceEmpty() {
-		this.announcer.announce("Selected date is now empty.", "polite");
+		this.announcer.announce(
+			this.opts.announcements?.current?.cleared?.() ?? "Selected date is now empty.",
+			"polite"
+		);
 	}
 
 	#announceSelectedDate(date: DateValue) {
+		const formatted = this.formatter.selectedDate(date, false);
 		this.announcer.announce(
-			`Selected Date: ${this.formatter.selectedDate(date, false)}`,
+			this.opts.announcements?.current?.selected?.(formatted, date) ??
+				`Selected Date: ${formatted}`,
 			"polite"
 		);
 	}
 
 	#announceSelectedRange(start: DateValue, end: DateValue) {
+		const startFormatted = this.formatter.selectedDate(start, false);
+		const endFormatted = this.formatter.selectedDate(end, false);
 		this.announcer.announce(
-			`Selected Dates: ${this.formatter.selectedDate(start, false)} to ${this.formatter.selectedDate(end, false)}`,
+			this.opts.announcements?.current?.selectedRange?.(startFormatted, endFormatted) ??
+				`Selected Dates: ${startFormatted} to ${endFormatted}`,
 			"polite"
 		);
 	}
