@@ -999,3 +999,71 @@ it("should fall back to the default placeholder when spread props are reassigned
 	await expect.element(page.getByTestId("start-month")).toMatchTextContent("mm");
 	await expect.element(page.getByTestId("end-year")).toMatchTextContent("yyyy");
 });
+
+for (const side of ["start", "end"] as const) {
+	const value = { start: new CalendarDate(2026, 3, 10), end: new CalendarDate(2026, 3, 20) };
+	const partial = side === "start" ? "2026-03-01 - 2026-03-20" : "2026-03-10 - 2026-03-02";
+
+	it(`should call \`onValueChange\` with an empty range when a ${side} segment is cleared`, async () => {
+		const calls: string[] = [];
+		const t = await setup({
+			value,
+			onValueChange: (v) => calls.push(`${v?.start} - ${v?.end}`),
+		});
+
+		await t[side].day.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.poll(() => calls).toEqual([partial, "undefined - undefined"]);
+		await expect
+			.element(t.startInput)
+			.toHaveTextContent(side === "start" ? "03/dd/2026" : "03/10/2026");
+		await expect
+			.element(t.endInput)
+			.toHaveTextContent(side === "end" ? "03/dd/2026" : "03/20/2026");
+
+		// a new range can be picked in the calendar
+		await t.trigger.click();
+		await expectExists(t.getContent());
+		await page.getByTestId("date-3-12").click();
+		await page.getByTestId("date-3-15").click();
+		await expect.element(t.start.value).toHaveTextContent("2026-03-12");
+		await expect.element(t.end.value).toHaveTextContent("2026-03-15");
+	});
+
+	it(`should call \`onValueChange\` when a ${side} segment is cleared while the calendar is open`, async () => {
+		const calls: string[] = [];
+		const t = await setup({
+			value,
+			open: true,
+			contentProps: { trapFocus: false, interactOutsideBehavior: "ignore" },
+			onValueChange: (v) => calls.push(`${v?.start} - ${v?.end}`),
+		});
+		await expectExists(t.getContent());
+
+		(t[side].month.element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.poll(() => calls).toEqual(["undefined - undefined"]);
+		await expect
+			.element(t.startInput)
+			.toHaveTextContent(side === "start" ? "mm/10/2026" : "03/10/2026");
+		await expect
+			.element(t.endInput)
+			.toHaveTextContent(side === "end" ? "mm/20/2026" : "03/20/2026");
+	});
+}
+
+it("should open when the parent stored `undefined` after a segment was cleared", async () => {
+	const errors = await collectErrors(async () => {
+		const t = await setup({
+			value: { start: new CalendarDate(2026, 3, 10), end: new CalendarDate(2026, 3, 20) },
+			unsetIncomplete: true,
+		});
+		await t.end.month.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.end.value).toHaveTextContent("undefined");
+		await t.trigger.click();
+		await expectExists(t.getContent());
+	});
+	expect(errors).toEqual([]);
+});

@@ -3,6 +3,7 @@
 	import type { DateRangePickerCalendarProps } from "../types.js";
 	import { DateRangePickerRootContext } from "../date-range-picker.svelte.js";
 	import { createId } from "#lib/internal/create-id.js";
+	import { DateRangeFieldRootContext } from "#lib/bits/date-range-field/date-range-field.svelte.js";
 	import { RangeCalendarRootState } from "#lib/bits/range-calendar/range-calendar.svelte.js";
 
 	const uid = $props.id();
@@ -49,6 +50,7 @@
 		maxDays: dateRangePickerRootState.opts.maxDays,
 		monthFormat: dateRangePickerRootState.opts.monthFormat,
 		yearFormat: dateRangePickerRootState.opts.yearFormat,
+		field: DateRangeFieldRootContext.get(),
 	});
 
 	const mergedProps = $derived(mergeProps(restProps, rangeCalendarState.props));

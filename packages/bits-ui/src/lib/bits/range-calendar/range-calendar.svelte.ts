@@ -14,6 +14,7 @@ import {
 } from "svelte-toolbelt";
 import { Context, watch } from "runed";
 import { CalendarRootContext } from "../calendar/calendar.svelte.js";
+import type { DateRangeFieldRootState } from "../date-range-field/date-range-field.svelte.js";
 import type { DateRange, Month } from "#lib/shared/index.js";
 import type {
 	BitsFocusEvent,
@@ -94,6 +95,11 @@ interface RangeCalendarRootStateOpts
 			yearFormat: Intl.DateTimeFormatOptions["year"] | ((year: number) => string);
 		}> {
 	defaultPlaceholder: DateValue;
+	/**
+	 * The field that shares its value with this calendar inside a `DateRangePicker`. It reports
+	 * the clear when one of its segments is cleared.
+	 */
+	field?: DateRangeFieldRootState;
 }
 
 export class RangeCalendarRootState {
@@ -308,13 +314,14 @@ export class RangeCalendarRootState {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				if (value.start && value.end) {
+				if (value?.start && value.end) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = value.end;
-				} else if (value.start) {
+				} else if (value?.start) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = undefined;
-				} else if (value.start === undefined && value.end === undefined) {
+				} else if (value?.start === undefined && value?.end === undefined) {
+					if (this.opts.field?.segmentClearedValue) return;
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
 				}
@@ -327,7 +334,7 @@ export class RangeCalendarRootState {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				const startValue = value.start;
+				const startValue = value?.start;
 				if (startValue && this.opts.placeholder.current !== startValue) {
 					this.opts.placeholder.current = startValue;
 				}
@@ -367,7 +374,7 @@ export class RangeCalendarRootState {
 
 				if (startValue && endValue) {
 					this.#updateValue((prev) => {
-						if (prev.start === startValue && prev.end === endValue) {
+						if (prev?.start === startValue && prev.end === endValue) {
 							return prev;
 						}
 						if (isBefore(endValue, startValue)) {
@@ -394,6 +401,7 @@ export class RangeCalendarRootState {
 						}
 					});
 				} else if (
+					!this.opts.field &&
 					this.opts.value.current &&
 					this.opts.value.current.start &&
 					this.opts.value.current.end

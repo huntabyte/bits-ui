@@ -1,6 +1,7 @@
 import type { Time } from "@internationalized/date";
 import {
 	boxWith,
+	afterTick,
 	onDestroyEffect,
 	attachRef,
 	DOMContext,
@@ -73,6 +74,7 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 	readonly attachment: RefAttachment;
 	startFieldState: TimeFieldRootState | undefined = undefined;
 	endFieldState: TimeFieldRootState | undefined = undefined;
+	#segmentClearedValue = false;
 	descriptionId = useId();
 	formatter: TimeFormatter;
 	fieldNode = $state<HTMLElement | null>(null);
@@ -124,13 +126,14 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				if (value.start && value.end) {
+				if (value?.start && value.end) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = value.end;
-				} else if (value.start) {
+				} else if (value?.start) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = undefined;
-				} else if (value.start === undefined && value.end === undefined) {
+				} else if (value?.start === undefined && value?.end === undefined) {
+					if (this.#segmentClearedValue) return;
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
 					// start/end may already be `undefined` while segments are partially
@@ -147,7 +150,7 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				const startValue = value.start;
+				const startValue = value?.start;
 				if (startValue && this.opts.placeholder.current !== startValue) {
 					this.opts.placeholder.current = startValue;
 				}
@@ -167,7 +170,7 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 
 				if (startValue && endValue) {
 					this.#updateValue((prev) => {
-						if (prev.start === startValue && prev.end === endValue) {
+						if (prev?.start === startValue && prev.end === endValue) {
 							return prev;
 						}
 						return {
@@ -182,6 +185,13 @@ export class TimeRangeFieldRootState<T extends TimeValue = Time> {
 				) {
 					this.opts.value.current.start = undefined;
 					this.opts.value.current.end = undefined;
+					// report the clear without resetting the segments that are still filled. The
+					// parent's answer lands in this flush, a later empty range is an external reset
+					this.#segmentClearedValue = true;
+					afterTick(() => (this.#segmentClearedValue = false));
+					// `$state` keeps the same identity if the parent stores it later
+					const cleared: TimeRange<T> = $state({ start: undefined, end: undefined });
+					this.#updateValue(() => cleared);
 				}
 			}
 		);
