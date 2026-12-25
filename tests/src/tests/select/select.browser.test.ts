@@ -1810,8 +1810,8 @@ describe("Settling content", () => {
 		);
 	}
 
-	async function openOnLastItem() {
-		await render(SelectSettlingContentTest, { value: "59" });
+	async function openOnLastItem(scale?: string) {
+		await render(SelectSettlingContentTest, { value: "59", scale });
 		await page.getByTestId("trigger").click();
 		await expectExists(page.getByTestId("content"));
 		const viewport = page.getByTestId("viewport").element() as HTMLElement;
@@ -1831,6 +1831,14 @@ describe("Settling content", () => {
 		);
 		await afterResizeDelivery();
 	}
+
+	it("should keep the highlighted item in view while the content is scaled", async () => {
+		// Hold a frame of the opening transition without depending on animation timing.
+		const { viewport } = await openOnLastItem("0.92");
+		await userEvent.keyboard(kbd.HOME);
+		const first = page.getByTestId("item-0").element() as HTMLElement;
+		await vi.waitFor(() => expect(itemInView(viewport, first)).toBe(true));
+	});
 
 	it("should keep the selected item in view while chrome mounts after the content is positioned", async () => {
 		const { viewport, item, footer } = await openOnLastItem();
