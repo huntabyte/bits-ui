@@ -908,6 +908,26 @@ describe("select - single", () => {
 		expect(Math.abs(itemCenter - viewportCenter)).toBeLessThanOrEqual(1);
 	});
 
+	it("should update the scroll down button when the viewport resizes without scrolling", async () => {
+		await render(SelectScrollButtonsTest, { height: "auto" });
+		await page.getByTestId("trigger").click();
+		const button = page.getByTestId("scroll-down-button");
+		await expectExists(page.getByTestId("content"));
+		const content = page.getByTestId("content").element() as HTMLElement;
+		const viewport = page.getByTestId("viewport").element() as HTMLElement;
+		await nextFrame();
+		await nextFrame();
+		expect(viewport.clientHeight).toBe(viewport.scrollHeight);
+		await expectNotExists(button);
+
+		content.style.maxHeight = "200px";
+		await expectExists(button);
+		expect(viewport.scrollTop).toBe(0);
+
+		content.style.maxHeight = "";
+		await expectNotExists(button);
+	});
+
 	it("should keep the user's scroll position when the scroll down button remounts", async () => {
 		await render(SelectScrollButtonsTest, { overlayScrollButtons: true });
 

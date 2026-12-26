@@ -9,9 +9,15 @@
 
 	let {
 		value = $bindable(""),
+		height = "200px",
 		overlayScrollButtons = false,
 		forceMount = false,
-	}: { value?: string; overlayScrollButtons?: boolean; forceMount?: boolean } = $props();
+	}: {
+		value?: string;
+		height?: string;
+		overlayScrollButtons?: boolean;
+		forceMount?: boolean;
+	} = $props();
 	let open = $state(false);
 
 	const buttonStyle = { height: "20px", backgroundColor: "white" } as const;
@@ -37,7 +43,7 @@
 				{forceMount}
 				style={{
 					width: "220px",
-					height: "200px",
+					height,
 					position: "relative",
 					backgroundColor: "white",
 				}}

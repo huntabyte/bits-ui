@@ -38,6 +38,7 @@ import { isDisabledElement } from "#lib/internal/is.js";
 import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
 import { DataTypeahead } from "#lib/internal/data-typeahead.svelte.js";
+import { SvelteResizeObserver } from "#lib/internal/svelte-resize-observer.svelte.js";
 import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import { registerBitAgent, type BitAgentItem } from "#lib/internal/agent-hook.js";
@@ -1826,6 +1827,19 @@ export class SelectScrollButtonImplState {
 		this.onpointerleave = this.onpointerleave.bind(this);
 	}
 
+	watchViewport(handleScroll: (manual?: boolean) => void) {
+		const getViewport = () => (this.content.isPositioned ? this.root.viewportNode : null);
+		watch(getViewport, (viewport) => {
+			if (!viewport) return;
+			handleScroll(true);
+			return on(viewport, "scroll", () => handleScroll());
+		});
+
+		// The available height can settle after placement. Mounting a button can itself
+		// resize the viewport, so update outside the resize observer's delivery.
+		new SvelteResizeObserver(getViewport, () => handleScroll(true));
+	}
+
 	handleUserScroll() {
 		this.content.domContext.clearTimeout(this.userScrollTimer);
 		this.isUserScrolling = true;
@@ -1897,12 +1911,7 @@ export class SelectScrollDownButtonState {
 		this.root = scrollButtonState.root;
 		this.scrollButtonState.onAutoScroll = this.handleAutoScroll;
 
-		watch([() => this.root.viewportNode, () => this.content.isPositioned], () => {
-			const viewport = this.root.viewportNode;
-			if (!viewport || !this.content.isPositioned) return;
-			this.handleScroll(true);
-			return on(viewport, "scroll", () => this.handleScroll());
-		});
+		this.scrollButtonState.watchViewport(this.handleScroll);
 
 		/**
 		 * If the input value changes, this means that the filtered items may have changed,
@@ -1968,12 +1977,7 @@ export class SelectScrollUpButtonState {
 		this.root = scrollButtonState.root;
 		this.scrollButtonState.onAutoScroll = this.handleAutoScroll;
 
-		watch([() => this.root.viewportNode, () => this.content.isPositioned], () => {
-			if (!this.root.viewportNode || !this.content.isPositioned) return;
-
-			this.handleScroll(true);
-			return on(this.root.viewportNode, "scroll", () => this.handleScroll());
-		});
+		this.scrollButtonState.watchViewport(this.handleScroll);
 	}
 
 	/**
