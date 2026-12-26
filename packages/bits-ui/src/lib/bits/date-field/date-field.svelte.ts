@@ -1336,6 +1336,9 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 
 		if (moveToNext) {
 			moveToNextSegment(e, this.root.getFieldNode());
+		} else if (this.root.states.year.updating && this.root.value.current) {
+			// A partial year can clamp February 29 before the last digit is typed.
+			this.root.states.day.updating = this.root.segmentValues.day;
 		}
 	}
 
@@ -1357,6 +1360,9 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 				return null;
 			}
 			const next = str.slice(0, -1);
+			if (this.root.value.current) {
+				this.root.states.day.updating = this.root.segmentValues.day;
+			}
 			this.announcer.announce(Number.parseInt(next));
 			return next;
 		});

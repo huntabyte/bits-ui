@@ -659,6 +659,49 @@ describe("date field", () => {
 		await expect.element(getHour()).toMatchTextContent(TIME_PLACEHOLDER);
 	});
 
+	it("should keep leap day when typing another leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("2028");
+		await t.month.click();
+
+		await expect.element(t.day).toMatchTextContent("29");
+		await expect.element(t.value).toMatchTextContent("2028-02-29");
+	});
+
+	it("should keep leap day when replacing the last digit of the year", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 2, 29, 12, 30) });
+
+		await t.year.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard("8");
+
+		await expect.element(t.day).toMatchTextContent("29");
+		await expect.element(t.value).toMatchTextContent("2028-02-29T12:30");
+	});
+
+	it("should clamp leap day when the completed year is not a leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("2025");
+
+		await expect.element(t.day).toMatchTextContent("28");
+		await expect.element(t.value).toMatchTextContent("2025-02-28");
+	});
+
+	it("should clamp leap day when leaving a partial non-leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("202");
+		await t.month.click();
+
+		await expect.element(t.day).toMatchTextContent("28");
+		await expect.element(t.value).toMatchTextContent("0202-02-28");
+	});
+
 	it("should handle backspacing the year segment appropriately", async () => {
 		const t = await setup({
 			granularity: "hour",
