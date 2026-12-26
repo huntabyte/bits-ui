@@ -2068,6 +2068,8 @@ export class ContextMenuTriggerState {
 				onpointerdown: this.onpointerdown,
 				onpointermove: this.onpointermove,
 				onpointercancel: this.onpointercancel,
+				// a pen isn't captured, so it can leave without a move past the limit
+				onpointerleave: this.onpointercancel,
 				onpointerup: this.onpointerup,
 				onclickcapture: this.onclickcapture,
 				oncontextmenu: this.oncontextmenu,

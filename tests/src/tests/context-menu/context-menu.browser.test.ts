@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, server, userEvent } from "vitest/browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { getTestKbd } from "../utils.js";
@@ -731,6 +731,41 @@ it("should not open when a touch moves more than 10px before the hold ends", asy
 	await longPressDelay();
 	await expectNotExists(t.getContent());
 });
+
+it.skipIf(server.browser !== "chromium")(
+	"should not open when a pen slides off the trigger during the hold",
+	async () => {
+		const t = await setup();
+		const rect = t.trigger.element().getBoundingClientRect();
+		const y = rect.y + rect.height / 2;
+		const pen = (type: string, x: number) =>
+			(cdp() as unknown as { send: (method: string, params: object) => Promise<void> }).send(
+				"Input.dispatchMouseEvent",
+				{
+					type,
+					x,
+					y,
+					button: "left",
+					buttons: type === "mouseReleased" ? 0 : 1,
+					clickCount: 1,
+					pointerType: "pen",
+				}
+			);
+
+		const onPointerDown = vi.fn();
+		t.trigger.element().addEventListener("pointerdown", onPointerDown);
+		try {
+			await pen("mousePressed", rect.right - 4);
+			await pen("mouseMoved", rect.right - 2);
+			await pen("mouseMoved", rect.right + 40);
+			await longPressDelay();
+			expect(onPointerDown).toHaveBeenCalledTimes(1);
+			await expectNotExists(t.getContent());
+		} finally {
+			await pen("mouseReleased", rect.right + 40);
+		}
+	}
+);
 
 it("should swallow the click that follows a long press, and only that one", async () => {
 	const t = await setup();
