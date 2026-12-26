@@ -109,6 +109,22 @@ describe("Open/Close Behavior", () => {
 		await expect.element(page.getByTestId("trigger")).toHaveFocus();
 	});
 
+	it("should stay open when a child prevents Escape", async () => {
+		const onEscapeKeydown = vi.fn();
+		await open({ contentProps: { onEscapeKeydown } });
+		const button = page.getByTestId("open-focus-override").element() as HTMLElement;
+		button.focus();
+		button.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+
+		await userEvent.keyboard(kbd.ESCAPE);
+		expect(onEscapeKeydown).not.toHaveBeenCalled();
+		await expectExists(page.getByTestId("content"));
+
+		await userEvent.keyboard(kbd.ESCAPE);
+		expect(onEscapeKeydown).toHaveBeenCalledTimes(1);
+		await expectNotExists(page.getByTestId("content"));
+	});
+
 	it("should close when the overlay is clicked", async () => {
 		await open();
 		await expectExists(page.getByTestId("overlay"));

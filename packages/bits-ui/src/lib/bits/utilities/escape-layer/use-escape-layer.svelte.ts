@@ -46,7 +46,7 @@ export class EscapeLayerState {
 	};
 
 	#onkeydown = (e: KeyboardEvent) => {
-		if (e.key !== kbd.ESCAPE || !isResponsibleEscapeLayer(this)) return;
+		if (e.key !== kbd.ESCAPE || e.defaultPrevented || !isResponsibleEscapeLayer(this)) return;
 		const clonedEvent = new KeyboardEvent(e.type, e);
 		e.preventDefault();
 		const behaviorType = this.opts.escapeKeydownBehavior.current;
