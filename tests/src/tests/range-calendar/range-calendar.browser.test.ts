@@ -1,6 +1,12 @@
-import { expect, it, describe } from "vitest";
+import { expect, it, describe, afterEach } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { CalendarDate, CalendarDateTime, toZoned } from "@internationalized/date";
+import {
+	CalendarDate,
+	CalendarDateTime,
+	resetLocalTimeZone,
+	setLocalTimeZone,
+	toZoned,
+} from "@internationalized/date";
 import type { DateRange } from "bits-ui";
 import { getTestKbd } from "../utils.js";
 import RangeCalendarTest, { type RangeCalendarTestProps } from "./range-calendar-test.svelte";
@@ -534,6 +540,35 @@ describe("minDays and maxDays constraints", () => {
 		await expect.element(startValue).toMatchTextContent("1980-01-05");
 		await expect.element(endValue).toMatchTextContent("1980-01-08");
 		expect(t.getSelectedDays()).toHaveLength(4); // Jan 5, 6, 7, 8
+	});
+
+	describe("across a daylight saving change", () => {
+		afterEach(() => resetLocalTimeZone());
+
+		// the clocks go forward on March 10, 2024 in New York, so that day has 23 hours
+		it("should count every day towards maxDays", async () => {
+			setLocalTimeZone("America/New_York");
+			await setup({ placeholder: new CalendarDate(2024, 3, 1), maxDays: 3 });
+
+			await page.getByTestId("date-3-9").click();
+			await page.getByTestId("date-3-12").click();
+
+			// 4 days
+			await expect.element(page.getByTestId("start-value")).toMatchTextContent("2024-03-12");
+			await expect.element(page.getByTestId("end-value")).toMatchTextContent("undefined");
+		});
+
+		it("should count every day towards minDays", async () => {
+			setLocalTimeZone("America/New_York");
+			const t = await setup({ placeholder: new CalendarDate(2024, 3, 1), minDays: 3 });
+
+			await page.getByTestId("date-3-9").click();
+			await page.getByTestId("date-3-11").click();
+
+			await expect.element(page.getByTestId("start-value")).toMatchTextContent("2024-03-09");
+			await expect.element(page.getByTestId("end-value")).toMatchTextContent("2024-03-11");
+			expect(t.getSelectedDays()).toHaveLength(3);
+		});
 	});
 
 	it("should allow valid ranges within maxDays constraint", async () => {

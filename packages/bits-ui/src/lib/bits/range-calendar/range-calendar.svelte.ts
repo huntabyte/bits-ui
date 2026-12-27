@@ -515,11 +515,12 @@ export class RangeCalendarRootState {
 		const orderedStart = isBefore(end, start) ? end : start;
 		const orderedEnd = isBefore(end, start) ? start : end;
 
-		const startDate = orderedStart.toDate(getLocalTimeZone());
-		const endDate = orderedEnd.toDate(getLocalTimeZone());
+		// count calendar days: a local day can have 23 or 25 hours, and the times can differ
+		const startDate = toCalendarDate(orderedStart).toDate("UTC");
+		const endDate = toCalendarDate(orderedEnd).toDate("UTC");
 
 		const timeDifference = endDate.getTime() - startDate.getTime();
-		const daysDifference = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
+		const daysDifference = timeDifference / (1000 * 60 * 60 * 24);
 		const daysInRange = daysDifference + 1; // +1 to include both start and end days
 
 		if (this.opts.minDays.current && daysInRange < this.opts.minDays.current) return false;

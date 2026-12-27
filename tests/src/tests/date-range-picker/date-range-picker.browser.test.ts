@@ -888,6 +888,26 @@ describe("excludeDisabled functionality", () => {
 		await expect.element(endValue).toMatchTextContent("1980-01-13");
 	});
 
+	it("should count calendar days for `minDays` when the end is at an earlier time", async () => {
+		const t = await setup({
+			value: {
+				start: new CalendarDateTime(1980, 1, 5, 22, 0),
+				end: new CalendarDateTime(1980, 1, 7, 22, 0),
+			},
+			minDays: 3,
+			granularity: "minute",
+			open: true,
+			contentProps: { trapFocus: false, interactOutsideBehavior: "ignore" },
+		});
+		await expectExists(t.getContent());
+
+		(page.getByTestId("end-hour").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+
+		await expect.element(t.start.value).toMatchTextContent("1980-01-05T22:00:00");
+		await expect.element(t.end.value).toMatchTextContent("1980-01-07T21:00:00");
+	});
+
 	it("should handle range that includes disabled dates and updates field segments", async () => {
 		const t = await open({
 			placeholder: new CalendarDate(1980, 1, 1),
