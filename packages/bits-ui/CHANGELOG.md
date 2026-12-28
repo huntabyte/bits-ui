@@ -1,5 +1,61 @@
 # bits-ui
 
+## 2.24.4
+
+### Patch Changes
+
+- fix(DateField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2357](https://github.com/huntabyte/bits-ui/pull/2357))
+
+- fix(DateField): wrap the day arrow keys at the end of the typed month instead of the placeholder month ([#2375](https://github.com/huntabyte/bits-ui/pull/2375))
+
+- fix(DateField): only switch the day period to PM when `P` is pressed ([#2360](https://github.com/huntabyte/bits-ui/pull/2360))
+
+- fix(DateField): preserve February 29 when typing another leap year ([#2393](https://github.com/huntabyte/bits-ui/pull/2393))
+
+- fix(DateField, TimeField): disable the hidden input when the field is disabled ([#2371](https://github.com/huntabyte/bits-ui/pull/2371))
+
+- fix(DismissibleLayer): prevent a pen tap outside from also clicking what is behind the layer ([#2400](https://github.com/huntabyte/bits-ui/pull/2400))
+
+- fix(DismissibleLayer): don't close on a later click inside the layer after a touch or pen press outside that had no click ([#2403](https://github.com/huntabyte/bits-ui/pull/2403))
+
+- fix(DismissibleLayer): close on an outside touch tap when its `click` is default-prevented ([#2388](https://github.com/huntabyte/bits-ui/pull/2388))
+
+- fix(EscapeLayer): keep layers open when a child has already prevented the Escape keydown. Date and time field segments no longer prevent Escape, so pressing it in a segment still closes the surrounding layer ([#2397](https://github.com/huntabyte/bits-ui/pull/2397))
+
+- fix(TimeField, DateField): keep a day period chosen before every segment is filled ([#2366](https://github.com/huntabyte/bits-ui/pull/2366))
+
+- fix(PinInput): restore the input when non-matching text arrives without a `keydown` ([#2373](https://github.com/huntabyte/bits-ui/pull/2373))
+
+- fix(ContextMenu): tolerate finger jitter during a long press and swallow the click that follows it ([#2390](https://github.com/huntabyte/bits-ui/pull/2390))
+
+- fix(RangeCalendar, DateRangePicker): don't change the selected range when `readonly` is set ([#2376](https://github.com/huntabyte/bits-ui/pull/2376))
+
+- fix(DateRangeField, TimeRangeField, DateRangePicker): call `onValueChange` with an empty range when a segment is cleared ([#2389](https://github.com/huntabyte/bits-ui/pull/2389))
+
+- fix(RatingGroup): block form submission when `required` and no rating is chosen ([#2362](https://github.com/huntabyte/bits-ui/pull/2362))
+
+- fix: avoid declaration file collision between `focus-scope.svelte` and its rune module ([#2401](https://github.com/huntabyte/bits-ui/pull/2401))
+
+- fix(RadioGroup, Toolbar, ToggleGroup, Menubar): keep the group reachable with Tab when the item holding the tab stop is disabled ([#2369](https://github.com/huntabyte/bits-ui/pull/2369))
+
+- fix(Select, Combobox): keep the highlighted item in view when the content is scaled ([#2391](https://github.com/huntabyte/bits-ui/pull/2391))
+
+- fix(Select, Combobox): don't select an item on a right or middle click ([#2364](https://github.com/huntabyte/bits-ui/pull/2364))
+
+- fix(Select): don't select an item when a press on a scroll button ends on it after the button unmounts ([#2387](https://github.com/huntabyte/bits-ui/pull/2387))
+
+- fix(Select, Combobox): update scroll buttons when the viewport resizes after opening ([#2394](https://github.com/huntabyte/bits-ui/pull/2394))
+
+- fix(Slider): end the drag when an element under the pointer stops `pointerup` from bubbling ([#2378](https://github.com/huntabyte/bits-ui/pull/2378))
+
+- fix(Select, Combobox): scroll to the selected item when force-mounted static content opens ([#2392](https://github.com/huntabyte/bits-ui/pull/2392))
+
+- fix(Tabs): keep the tab list reachable by keyboard when the selected trigger is disabled ([#2368](https://github.com/huntabyte/bits-ui/pull/2368))
+
+- fix(TimeField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2358](https://github.com/huntabyte/bits-ui/pull/2358))
+
+- fix(Select, Combobox, DropdownMenu): don't close again right after a tap on the trigger opens them in older Chromium versions on Android ([#2403](https://github.com/huntabyte/bits-ui/pull/2403))
+
 ## 2.24.3
 
 ### Patch Changes
