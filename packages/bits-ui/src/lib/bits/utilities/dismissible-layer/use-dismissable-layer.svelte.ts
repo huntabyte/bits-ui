@@ -171,7 +171,7 @@ export class DismissibleLayerState {
 		if (event.defaultPrevented) {
 			event = createWrappedEvent(e);
 		}
-		this.#interactOutsideSnapshot(e as PointerEvent);
+		this.#interactOutsideSnapshot(event as PointerEvent);
 	};
 
 	#interactOutside = (e: PointerEvent) => {
