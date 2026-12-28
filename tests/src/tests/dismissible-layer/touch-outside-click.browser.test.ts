@@ -8,7 +8,7 @@ import { expectExists, expectNotExists, waitForDismissibleLayer } from "../brows
 
 function dispatch(
 	target: Element,
-	type: "pointerdown" | "pointerup" | "click",
+	type: "pointerdown" | "pointerup" | "pointercancel" | "click",
 	init: PointerEventInit = {}
 ) {
 	const EventType = type.startsWith("pointer") ? PointerEvent : MouseEvent;
@@ -100,5 +100,49 @@ describe("dismissible layer - pen outside click", () => {
 		dispatch(target, "pointerdown", { pointerType: "pen", button: 2, buttons: 2 });
 
 		await expectNotExists(page.getByTestId("content"));
+	});
+});
+
+// a scroll ends in `pointercancel` and a long press in `pointerup`, neither with a click
+describe.each(["touch", "pen"])("dismissible layer - %s press without a click", (pointerType) => {
+	async function press(end: "pointercancel" | "pointerup") {
+		await render(PopoverSiblingsTest);
+		await page.getByTestId("open-1").click();
+		await expectExists(page.getByTestId("content-1"));
+		await waitForDismissibleLayer(page.getByTestId("content-1"));
+		dispatch(document.body, "pointerdown", { pointerType });
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		dispatch(document.body, end, { pointerType });
+	}
+
+	async function expectStillOpen() {
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		await expectExists(page.getByTestId("content-1"));
+	}
+
+	it.each(["pointercancel", "pointerup"] as const)(
+		"stays open on a later keyboard click inside (%s)",
+		async (end) => {
+			await press(end);
+			(page.getByTestId("content-1").element() as HTMLElement).click();
+			await expectStillOpen();
+		}
+	);
+
+	it("stays open on a later programmatic click outside a canceled press", async () => {
+		await press("pointercancel");
+		document.body.click();
+		await expectStillOpen();
+	});
+
+	it("still dismisses on a tap when another pointer is canceled", async () => {
+		await press("pointerup");
+		dispatch(document.body, "pointerdown", { pointerType, pointerId: 2 });
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		// a palm that a pen landing next to it cancels
+		dispatch(document.body, "pointercancel", { pointerType: "touch", pointerId: 1 });
+		dispatch(document.body, "pointerup", { pointerType, pointerId: 2 });
+		dispatch(document.body, "click", { pointerType, pointerId: 2 });
+		await expectNotExists(page.getByTestId("content-1"));
 	});
 });

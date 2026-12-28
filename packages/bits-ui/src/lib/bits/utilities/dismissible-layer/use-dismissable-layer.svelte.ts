@@ -212,6 +212,8 @@ export class DismissibleLayerState {
 			let unsubClick = noop;
 			const dismiss = (event: MouseEvent) => {
 				unsubClick();
+				// a long press has no click, so this can be a later one, e.g. from the keyboard
+				if (isEventTargetWithin(event, this.#nodeSnapshot)) return;
 				this.#handleDismiss(event);
 			};
 			unsubClick = executeCallbacks(
@@ -224,6 +226,15 @@ export class DismissibleLayerState {
 						backup = setTimeout(() => dismiss(event), 0);
 					},
 					{ once: true, capture: true }
+				),
+				// the press became a scroll or drag, so its click never comes
+				on(
+					this.#documentObj,
+					"pointercancel",
+					(event) => {
+						if (event.pointerId === e.pointerId) unsubClick();
+					},
+					{ capture: true }
 				),
 				() => {
 					if (backup !== null) clearTimeout(backup);

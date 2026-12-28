@@ -1934,7 +1934,8 @@ describe("select - activation without a pointer press", () => {
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});
 
-	it("should not toggle again on the click that ends a tap", async () => {
+	// Chromium 133 reports 0 for a tap whose pointer events were default-prevented
+	it.each([1, 0])("should not toggle again on a tap's click with detail %i", async (detail) => {
 		const onOpenChange = vi.fn();
 		const t = await setupSingle({ onOpenChange });
 		const trigger = t.trigger.element();
@@ -1953,8 +1954,14 @@ describe("select - activation without a pointer press", () => {
 		// a touch click can arrive in a later task than the `pointerup` (Chromium on Android)
 		await new Promise((resolve) => setTimeout(resolve));
 		trigger.dispatchEvent(
-			new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+			new PointerEvent("click", {
+				bubbles: true,
+				cancelable: true,
+				pointerType: "touch",
+				detail,
+			})
 		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
 		await expectExists(t.getContent());
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});

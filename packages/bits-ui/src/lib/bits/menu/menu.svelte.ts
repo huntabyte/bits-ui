@@ -38,6 +38,7 @@ import {
 	isElement,
 	isElementOrSVGElement,
 	isHTMLElement,
+	isPresslessClick,
 } from "#lib/internal/is.js";
 import { kbd } from "#lib/internal/kbd.js";
 import {
@@ -1875,9 +1876,9 @@ export class DropdownMenuTriggerState {
 		/**
 		 * MacOS VoiceOver sends a click in Safari/Firefox bypassing the keydown event
 		 * when V0+Space is pressed. Since we already handle the keydown event and the
-		 * pointerdown events separately, we ignore it if the detail is not 0.
+		 * pointer events separately, we ignore any click that a press comes before.
 		 */
-		if (this.opts.disabled.current || e.detail !== 0) return;
+		if (this.opts.disabled.current || !isPresslessClick(e)) return;
 		this.parentMenu.toggleOpen();
 		e.preventDefault();
 	};
@@ -2049,8 +2050,8 @@ export class ContextMenuTriggerState {
 	}
 
 	onclickcapture(e: BitsMouseEvent) {
-		// detail is 0 for keyboard and programmatic clicks, which are not the press's
-		if (!this.#longPressed || e.detail === 0) return;
+		// keyboard and programmatic clicks are not the press's
+		if (!this.#longPressed || isPresslessClick(e)) return;
 		this.#longPressed = false;
 		e.preventDefault();
 		e.stopPropagation();
