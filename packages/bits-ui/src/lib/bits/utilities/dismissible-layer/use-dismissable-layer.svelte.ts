@@ -142,7 +142,7 @@ export class DismissibleLayerState {
 			// It can resume bubbling after a nested early outside click has been captured.
 			if (event.cancelBubble || event !== this.#capturedPointerDown) return;
 			this.#markNonInterceptedEvent(event);
-			if (event.pointerType === "touch") {
+			if (isDismissedByClick(event)) {
 				// a tap's click can follow its pointerdown within a millisecond (WebKit), so
 				// arm the click listener now rather than after the debounce flushes
 				this.#handleInteractOutside.destroy();
@@ -201,7 +201,7 @@ export class DismissibleLayerState {
 			return;
 		}
 
-		if (e.pointerType === "touch") {
+		if (isDismissedByClick(e)) {
 			this.#unsubClickListener();
 
 			// the tap's click dismisses from the bubble phase, as before. A capture-phase
@@ -320,6 +320,12 @@ function isResponsibleLayer(layer: DismissibleLayerState): boolean {
 	if (topMostLayer) return topMostLayer[0] === layer;
 	const [firstLayer] = layersArr[0]!;
 	return firstLayer === layer;
+}
+
+function isDismissedByClick(e: PointerEvent): boolean {
+	if (e.pointerType === "touch") return true;
+	// a pen's side button is never followed by a `click`, so only its tip can wait for one
+	return e.pointerType === "pen" && e.button === 0;
 }
 
 function isValidEvent(e: PointerEvent, node: HTMLElement): boolean {
