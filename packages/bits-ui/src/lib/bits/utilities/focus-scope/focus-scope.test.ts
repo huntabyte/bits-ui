@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { boxWith } from "svelte-toolbelt";
-import { FocusScope } from "./focus-scope.svelte.js";
+import { FocusScope } from "./use-focus-scope.svelte.js";
 
 let scope: FocusScope | undefined;
 

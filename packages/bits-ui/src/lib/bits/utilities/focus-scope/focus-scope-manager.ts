@@ -1,5 +1,5 @@
 import { getActiveElement, simpleBox } from "svelte-toolbelt";
-import { FocusScope } from "./focus-scope.svelte.js";
+import { FocusScope } from "./use-focus-scope.svelte.js";
 
 export class FocusScopeManager {
 	static instance: FocusScopeManager;
