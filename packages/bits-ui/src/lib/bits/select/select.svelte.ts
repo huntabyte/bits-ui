@@ -34,7 +34,7 @@ import type {
 	RefAttachment,
 } from "#lib/internal/types.js";
 import { noop } from "#lib/internal/noop.js";
-import { isDisabledElement } from "#lib/internal/is.js";
+import { isDisabledElement, isPresslessClick } from "#lib/internal/is.js";
 import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
 import { DataTypeahead } from "#lib/internal/data-typeahead.svelte.js";
@@ -971,11 +971,11 @@ export class SelectComboTriggerState {
 
 	/**
 	 * Screen readers can activate the trigger with a `click` that no pointer events
-	 * precede (VoiceOver in Safari). A click that ends a press has a non-zero `detail`
-	 * and was already handled by `onpointerdown` / `onpointerup`.
+	 * precede (VoiceOver in Safari). A click that ends a press was already handled by
+	 * `onpointerdown` / `onpointerup`.
 	 */
 	onclick(e: BitsMouseEvent) {
-		if (this.root.opts.disabled.current || e.detail !== 0) return;
+		if (this.root.opts.disabled.current || !isPresslessClick(e)) return;
 		this.#focusInputAndToggle();
 		e.preventDefault();
 	}
@@ -1217,9 +1217,9 @@ export class SelectTriggerState {
 		currTarget.focus();
 
 		// Screen readers can activate the trigger with a `click` that no pointer events
-		// precede (VoiceOver in Safari). A click that ends a press has a non-zero `detail`
-		// and was already handled by `onpointerdown` / `onpointerup`.
-		if (this.root.opts.disabled.current || e.detail !== 0) return;
+		// precede (VoiceOver in Safari). A click that ends a press was already handled by
+		// `onpointerdown` / `onpointerup`.
+		if (this.root.opts.disabled.current || !isPresslessClick(e)) return;
 		if (this.root.opts.open.current) {
 			this.root.handleClose();
 		} else {
