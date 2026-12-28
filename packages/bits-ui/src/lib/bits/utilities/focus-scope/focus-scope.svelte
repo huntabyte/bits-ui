@@ -3,7 +3,7 @@
 	import { untrack } from "svelte";
 	import type { FocusScopeImplProps } from "./types.js";
 	import { noop } from "#lib/internal/noop.js";
-	import { FocusScope } from "./use-focus-scope.svelte.js";
+	import { FocusScope as FocusScopeState } from "./use-focus-scope.svelte.js";
 
 	let {
 		enabled = false,
@@ -15,7 +15,7 @@
 		ref,
 	}: FocusScopeImplProps = $props();
 
-	const focusScopeState = FocusScope.use({
+	const focusScopeState = FocusScopeState.use({
 		enabled: boxWith(() => enabled),
 		trap: boxWith(() => trapFocus),
 		loop: untrack(() => loop),
