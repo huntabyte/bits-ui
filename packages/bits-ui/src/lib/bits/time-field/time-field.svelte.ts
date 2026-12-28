@@ -810,7 +810,7 @@ abstract class BaseTimeSegmentState {
 		const placeholder = this.root.value.current ?? this.root.placeholder.current;
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -1114,7 +1114,7 @@ class TimeFieldDayPeriodSegmentState {
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableDayPeriodKey(e.key)) return;
 
 		if (isArrowUp(e.key) || isArrowDown(e.key)) {
@@ -1216,7 +1216,7 @@ class TimeFieldTimeZoneSegmentState {
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (this.root.disabled.current) return;
 		if (isSegmentNavigationKey(e.key)) {
 			handleTimeSegmentNavigation(e, this.root.getFieldNode());

@@ -954,7 +954,7 @@ abstract class BaseNumericSegmentState {
 		)
 			return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -1243,7 +1243,7 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -1455,7 +1455,7 @@ export class DateFieldDayPeriodSegmentState {
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableDayPeriodKey(e.key)) return;
 
 		if (isArrowUp(e.key) || isArrowDown(e.key)) {
@@ -1567,7 +1567,7 @@ export class DateFieldTimeZoneSegmentState {
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (this.root.disabled.current) return;
 		if (isSegmentNavigationKey(e.key)) {
 			handleSegmentNavigation(e, this.root.getFieldNode());
