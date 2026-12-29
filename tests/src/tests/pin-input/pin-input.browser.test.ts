@@ -222,6 +222,22 @@ it("should allow the user to sanitize pasted text (remove hyphens, etc.)", async
 	expect(mockComplete).toHaveBeenCalledWith("123456");
 });
 
+it("should keep a read-only input unchanged when pasting with a transformer", async () => {
+	const mockComplete = vi.fn();
+	const t = await setup({
+		readonly: true,
+		onComplete: mockComplete,
+		pasteTransformer: (text) => text.replace(/-/g, ""),
+		toCopy: "123-456",
+	});
+
+	await t.copyAndPaste();
+
+	await expect.element(t.hiddenInput).toHaveValue("");
+	await expect.element(t.binding).toMatchTextContent("");
+	expect(mockComplete).not.toHaveBeenCalled();
+});
+
 it("should ignore keys that do not match the pattern", async () => {
 	const t = await setup({
 		pattern: REGEXP_ONLY_DIGITS,
