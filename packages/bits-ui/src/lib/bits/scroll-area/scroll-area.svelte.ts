@@ -736,12 +736,21 @@ export class ScrollAreaScrollbarSharedState {
 		$effect(() => {
 			const maxScrollPos = this.maxScrollPos;
 			const scrollbarNode = this.scrollbar.opts.ref.current;
-			// we want to react to the viewport node changing so we leave this here
-			this.root.viewportNode;
+			const viewport = this.root.viewportNode;
 			const handleWheel = (e: WheelEvent) => {
-				const node = e.target as HTMLElement;
-				const isScrollbarWheel = scrollbarNode?.contains(node);
-				if (isScrollbarWheel) this.handleWheelScroll(e, maxScrollPos);
+				if (!viewport || !scrollbarNode?.contains(e.target as Node)) return;
+				this.handleWheelScroll(e, maxScrollPos);
+
+				// The track sits outside the viewport. Canceling a wheel stops both axes.
+				if (e.defaultPrevented || e.ctrlKey || e.shiftKey) return;
+				const horizontal = this.scrollbar.isHorizontal;
+				const delta = horizontal ? e.deltaX : e.deltaY;
+				const crossDelta = horizontal ? e.deltaY : e.deltaX;
+				if (!delta || Math.abs(delta) < Math.abs(crossDelta)) return;
+
+				const style = getComputedStyle(viewport);
+				const behavior = horizontal ? style.overscrollBehaviorX : style.overscrollBehaviorY;
+				if (behavior === "contain" || behavior === "none") e.preventDefault();
 			};
 
 			const unsubListener = on(this.root.domContext.getDocument(), "wheel", handleWheel, {
