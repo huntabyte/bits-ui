@@ -1140,6 +1140,38 @@ describe("labels", () => {
 		});
 	});
 
+	describe("label alignment", () => {
+		it.each([
+			["horizontal", "ltr"],
+			["horizontal", "rtl"],
+			["vertical", "ltr"],
+			["vertical", "rtl"],
+		] as const)("should center labels on the thumb (%s, %s)", async (orientation, dir) => {
+			await setup(
+				{
+					value: [25],
+					step: 25,
+					orientation,
+					dir,
+					style: "display: block; position: relative; width: 200px; height: 200px;",
+				},
+				"labels"
+			);
+
+			const getCenter = (testId: string) => {
+				const rect = page.getByTestId(testId).element().getBoundingClientRect();
+				return orientation === "horizontal"
+					? rect.left + rect.width / 2
+					: rect.top + rect.height / 2;
+			};
+
+			await expect.element(page.getByTestId("thumb-0")).toBeInTheDocument();
+			const thumbCenter = getCenter("thumb-0");
+			expect(getCenter("thumb-label-0")).toBeCloseTo(thumbCenter, 0);
+			expect(getCenter("tick-label-1")).toBeCloseTo(thumbCenter, 0);
+		});
+	});
+
 	describe("labels with custom steps", () => {
 		it("should render correct tick labels for custom step values", async () => {
 			const t = await setup(
