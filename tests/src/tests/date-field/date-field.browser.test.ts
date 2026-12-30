@@ -1307,6 +1307,26 @@ describe("date field", () => {
 		await expect.element(t.month).toMatchTextContent("10");
 	});
 
+	it("should show and keep the seconds of a value set from outside after typing seconds", async () => {
+		const t = await setup({
+			value: new CalendarDateTime(2026, 3, 4, 13, 5, 10),
+			granularity: "second",
+		});
+		const { getHour, getSecond } = getTimeSegments(page.getByTestId);
+
+		await getSecond().click();
+		await userEvent.keyboard("45");
+		await expect.element(t.value).toMatchTextContent("2026-03-04T13:05:45");
+
+		await t.rerender({ value: new CalendarDateTime(2027, 6, 7, 8, 9, 20) });
+		await expect.element(t.value).toMatchTextContent("2027-06-07T08:09:20");
+		await expect.element(getSecond()).toHaveTextContent("20");
+
+		await getHour().click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.value).toMatchTextContent("2027-06-07T09:09:20");
+	});
+
 	describe("12-hour day period", () => {
 		function at(hour: number) {
 			return new CalendarDateTime(2026, 3, 11, hour, 30, 0, 0);
