@@ -372,6 +372,52 @@ describe("range", () => {
 		expectPercentages({ percentages: [80, 100], thumbs: [thumb0, thumb1], range });
 		expect(thumb1).toHaveFocus();
 	});
+
+	it.each([
+		{ key: kbd.END, from: 0, to: 2, expected: [20, 30, 100] },
+		{ key: kbd.HOME, from: 2, to: 0, expected: [0, 10, 20] },
+	])(
+		"should keep the values sorted when $key moves a thumb past two others",
+		async ({ key, from, to, expected }) => {
+			const onValueChange = vi.fn();
+			const onValueCommit = vi.fn();
+			await setup({ value: [10, 20, 30], onValueChange, onValueCommit }, "range");
+
+			(page.getByTestId(`thumb-${from}`).element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+
+			expect(onValueChange).toHaveBeenLastCalledWith(expected);
+			expect(onValueCommit).toHaveBeenLastCalledWith(expected);
+			await expect.element(page.getByTestId(`thumb-${to}`)).toHaveFocus();
+		}
+	);
+
+	it("should keep the values sorted when a fast drag moves a thumb past two others", async () => {
+		const onValueCommit = vi.fn();
+		await setup({ value: [10, 20, 30], onValueCommit }, "range");
+
+		const root = page.getByTestId("root").element() as HTMLElement;
+		const thumb = page.getByTestId("thumb-0").element() as HTMLElement;
+		// the test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const { left, width, top } = root.getBoundingClientRect();
+		const at = (percent: number): PointerEventInit => ({
+			bubbles: true,
+			cancelable: true,
+			clientX: left + (width * percent) / 100,
+			clientY: top,
+		});
+
+		thumb.dispatchEvent(new PointerEvent("pointerdown", at(10)));
+		document.dispatchEvent(new PointerEvent("pointermove", at(50)));
+		await expect.element(page.getByTestId("thumb-2")).toHaveFocus();
+		// the drag goes on with the same value
+		document.dispatchEvent(new PointerEvent("pointermove", at(25)));
+		document.dispatchEvent(new PointerEvent("pointerup", at(25)));
+
+		expect(onValueCommit).toHaveBeenLastCalledWith([20, 25, 30]);
+		await expect.element(page.getByTestId("thumb-1")).toHaveFocus();
+	});
 });
 
 describe("small min, max, step", () => {

@@ -399,6 +399,7 @@ export class DateFieldRootState {
 		this.states.year.updating = null;
 		this.states.hour.updating = null;
 		this.states.minute.updating = null;
+		this.states.second.updating = null;
 		this.states.dayPeriod.updating = null;
 	}
 
