@@ -456,7 +456,7 @@ export class PinInputRootState {
 
 	onpaste = (e: BitsEvent<ClipboardEvent>) => {
 		const input = this.opts.inputRef.current;
-		if (!input) return;
+		if (!input || input.readOnly) return;
 
 		const getNewValue = (finalContent: string | undefined) => {
 			const start = input.selectionStart === null ? undefined : input.selectionStart;
