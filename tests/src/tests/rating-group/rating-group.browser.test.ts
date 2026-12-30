@@ -277,6 +277,25 @@ describe("Keyboard Navigation", () => {
 		await expect.element(valueDisplay).toMatchTextContent("0");
 	});
 
+	it.each([
+		["Ctrl+1", { key: "1", ctrlKey: true }],
+		["Cmd+1", { key: "1", metaKey: true }],
+		["Ctrl+0", { key: "0", ctrlKey: true }],
+		["Alt+ArrowLeft", { key: "ArrowLeft", altKey: true }],
+		["Cmd+ArrowRight", { key: "ArrowRight", metaKey: true }],
+		["Ctrl+.", { key: ".", ctrlKey: true }],
+	])("should leave the %s shortcut to the browser", async (_, init) => {
+		const t = await setup({ value: 3, allowHalf: true });
+		const root = t.root.element() as HTMLElement;
+		root.focus();
+
+		const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
+		root.dispatchEvent(event);
+
+		expect(event.defaultPrevented).toBe(false);
+		await expect.element(page.getByTestId("value-display")).toMatchTextContent("3");
+	});
+
 	it("should not respond to keyboard when disabled", async () => {
 		const t = await setup({ value: 2, disabled: true });
 		const valueDisplay = page.getByTestId("value-display");

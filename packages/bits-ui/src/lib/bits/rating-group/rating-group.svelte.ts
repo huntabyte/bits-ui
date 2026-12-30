@@ -226,6 +226,8 @@ export class RatingGroupRootState {
 
 	onkeydown(e: BitsKeyboardEvent): void {
 		if (this.opts.disabled.current || this.opts.readonly.current) return;
+		// leave browser and OS shortcuts alone, e.g. `Ctrl+1` or `Alt+ArrowLeft`
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		if (this.handlers[e.key]) {
 			e.preventDefault();
