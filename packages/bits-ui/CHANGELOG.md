@@ -1,5 +1,23 @@
 # bits-ui
 
+## 2.24.5
+
+### Patch Changes
+
+- fix: treat `null` values as equal in internal array comparisons so identical checkbox/menu values containing `null` are not reported as changed ([#2404](https://github.com/huntabyte/bits-ui/pull/2404))
+
+- fix(DateField): reset typed seconds when the value updates, like the other segments ([#2410](https://github.com/huntabyte/bits-ui/pull/2410))
+
+- fix(PinInput): respect readonly when handling paste ([#2408](https://github.com/huntabyte/bits-ui/pull/2408))
+
+- fix(RangeCalendar, DateRangePicker): count calendar days for `minDays` and `maxDays` ([#2405](https://github.com/huntabyte/bits-ui/pull/2405))
+
+- fix(RatingGroup): don't change the rating or block the browser when a shortcut such as `Ctrl+1` is pressed ([#2409](https://github.com/huntabyte/bits-ui/pull/2409))
+
+- fix(ScrollArea): respect the viewport's `overscroll-behavior` when wheeling over a scrollbar ([#2402](https://github.com/huntabyte/bits-ui/pull/2402))
+
+- fix(Slider): keep values sorted when a thumb moves past several others ([#2406](https://github.com/huntabyte/bits-ui/pull/2406))
+
 ## 2.24.4
 
 ### Patch Changes
