@@ -782,6 +782,7 @@ class SliderMultiRootState extends SliderBaseRootState {
 				"data-orientation": this.opts.orientation.current,
 				"data-bounded": bounded ? "" : undefined,
 				"data-value": tickValue,
+				"data-selected": this.isTickValueSelected(tickValue) ? "" : undefined,
 				style,
 				[sliderAttrs.tick]: "",
 			} as const;
