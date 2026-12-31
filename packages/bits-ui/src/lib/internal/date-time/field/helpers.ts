@@ -561,10 +561,13 @@ export function getDateRefForPart(
 
 export function getDefaultHourCycle(locale: string): 12 | 24 {
 	const formatter = new Intl.DateTimeFormat(locale, { hour: "numeric" });
-	const parts = formatter.formatToParts(new Date("2023-01-01T13:00:00"));
-	const hourPart = parts.find((part) => part.type === "hour");
+	const { hourCycle } = formatter.resolvedOptions();
+	if (hourCycle) return hourCycle === "h11" || hourCycle === "h12" ? 12 : 24;
 
-	return hourPart?.value === "1" ? 12 : 24;
+	// The formatted hour may use localized digits (e.g. ar-EG renders 1 PM as
+	// "\u0661"), so fall back to the presence of a day period, not the digits.
+	const parts = formatter.formatToParts(new Date("2023-01-01T13:00:00"));
+	return parts.some((part) => part.type === "dayPeriod") ? 12 : 24;
 }
 
 export function get24HourValueFromTypedHour(hour: string, dayPeriod: "AM" | "PM"): string {

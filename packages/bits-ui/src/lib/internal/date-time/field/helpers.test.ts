@@ -4,6 +4,7 @@ import { boxWith } from "svelte-toolbelt";
 import { createFormatter } from "../formatter.js";
 import {
 	createContent,
+	getDefaultHourCycle,
 	getDateRefForPart,
 	getDaySegmentMaxValue,
 	getValueFromSegments,
@@ -204,5 +205,20 @@ describe("getValueFromSegments", () => {
 		});
 
 		expect(value.toString()).toBe("2024-11-15");
+	});
+});
+
+describe("getDefaultHourCycle", () => {
+	it("detects 12-hour locales whose digits are localized", () => {
+		// ar-EG and bn-BD render 1 PM with non-ASCII digits, so comparing the
+		// formatted hour against "1" misdetects them as 24-hour locales.
+		expect(getDefaultHourCycle("ar-EG")).toBe(12);
+		expect(getDefaultHourCycle("bn-BD")).toBe(12);
+		expect(getDefaultHourCycle("en-US")).toBe(12);
+	});
+
+	it("detects 24-hour locales", () => {
+		expect(getDefaultHourCycle("de-DE")).toBe(24);
+		expect(getDefaultHourCycle("fa-IR")).toBe(24);
 	});
 });
