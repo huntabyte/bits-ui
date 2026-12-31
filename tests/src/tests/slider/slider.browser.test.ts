@@ -11,6 +11,7 @@ import SliderInAccordionTest from "./slider-in-accordion-test.svelte";
 import SliderManyStepsTest, {
 	type SliderManyStepsTestProps,
 } from "./slider-many-steps-test.svelte";
+import SliderDefaultValueTest from "./slider-default-value-test.svelte";
 import { page, userEvent, type Locator } from "vitest/browser";
 import { SliderRootState } from "../../../../packages/bits-ui/dist/bits/slider/slider.svelte.js";
 
@@ -1374,4 +1375,38 @@ describe("pointer release (#2377)", () => {
 			panel.remove();
 		}
 	});
+});
+
+describe("default value", () => {
+	it("defaults to an empty array when a multiple slider has no value", async () => {
+		await render(SliderDefaultValueTest, { type: "multiple" });
+
+		await expect.element(page.getByTestId("value")).toHaveTextContent("[]");
+		await expect.element(page.getByTestId("thumb")).not.toBeInTheDocument();
+	});
+
+	it("defaults to min without calling onValueChange when a single slider has no value", async () => {
+		const onValueChange = vi.fn();
+		await render(SliderDefaultValueTest, { type: "single", min: 10, onValueChange });
+
+		await expect.element(page.getByTestId("thumb")).toHaveAttribute("aria-valuenow", "10");
+		await expect.element(page.getByTestId("value")).toHaveTextContent("10");
+		expect(onValueChange).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		{ type: "single" as const, initialValue: 50, expected: "10" },
+		{ type: "multiple" as const, initialValue: [50], expected: "[]" },
+	])(
+		"restores the default without calling onValueChange when a $type value is set back to undefined",
+		async ({ type, initialValue, expected }) => {
+			const onValueChange = vi.fn();
+			await render(SliderDefaultValueTest, { type, initialValue, min: 10, onValueChange });
+
+			await page.getByTestId("clear").click();
+
+			await expect.element(page.getByTestId("value")).toHaveTextContent(expected);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
 });

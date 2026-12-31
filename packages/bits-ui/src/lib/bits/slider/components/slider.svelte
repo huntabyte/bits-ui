@@ -46,10 +46,7 @@
 
 	function handleDefaultValue() {
 		if (value !== undefined) return;
-		if (type === "single") {
-			return min;
-		}
-		return [];
+		value = type === "single" ? min : [];
 	}
 
 	// SSR
