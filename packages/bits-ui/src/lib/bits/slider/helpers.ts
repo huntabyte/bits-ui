@@ -79,7 +79,7 @@ export function getTickLabelStyles(
 		// Horizontal slider
 		style.left = direction === "lr" ? `${tickPosition}%` : undefined;
 		style.right = direction === "rl" ? `${tickPosition}%` : undefined;
-		style.translate = "-50% 0";
+		style.translate = direction === "lr" ? "-50% 0" : "50% 0";
 
 		if (labelPosition === "top") {
 			style.bottom = "100%";
@@ -93,7 +93,7 @@ export function getTickLabelStyles(
 		} else {
 			style.bottom = `${tickPosition}%`;
 		}
-		style.translate = "0 50%";
+		style.translate = direction === "tb" ? "0 -50%" : "0 50%";
 
 		if (labelPosition === "left") {
 			style.right = "100%";
@@ -118,7 +118,7 @@ export function getThumbLabelStyles(
 		// Horizontal slider
 		style.left = direction === "lr" ? `${thumbPosition}%` : undefined;
 		style.right = direction === "rl" ? `${thumbPosition}%` : undefined;
-		style.translate = "-50% 0";
+		style.translate = direction === "lr" ? "-50% 0" : "50% 0";
 
 		if (labelPosition === "top") {
 			style.bottom = "100%";
@@ -132,7 +132,7 @@ export function getThumbLabelStyles(
 		} else {
 			style.bottom = `${thumbPosition}%`;
 		}
-		style.translate = "0 -50%";
+		style.translate = direction === "tb" ? "0 -50%" : "0 50%";
 
 		if (labelPosition === "left") {
 			style.right = "100%";
