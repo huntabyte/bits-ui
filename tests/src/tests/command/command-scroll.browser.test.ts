@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import type { ComponentProps } from "svelte";
 import CommandScrollTest from "./command-scroll-test.svelte";
+import CommandPopoverTest from "./command-popover-test.svelte";
 
 async function setup(props: Partial<ComponentProps<typeof CommandScrollTest>> = {}) {
 	// oxlint-disable-next-line no-explicit-any
@@ -90,3 +91,27 @@ it("should not scroll when initial value is the first item", async () => {
 	// viewport should remain at the top since first item is already visible
 	expect(viewport.scrollTop).toBe(0);
 });
+
+it.each(["", "Item 9"])(
+	"keeps the page in place when opening a popover with value '%s'",
+	async (value) => {
+		await render(CommandPopoverTest, { value });
+		const trigger = page.getByTestId("trigger");
+		trigger.element().scrollIntoView({ block: "center" });
+		const baseline = window.scrollY;
+		expect(baseline).toBeGreaterThan(0);
+
+		await trigger.click();
+		const item = page.getByText(value || "Item 0");
+		await expect.element(item).toHaveAttribute("data-selected");
+		const list = page.getByTestId("list").element();
+		await expect
+			.poll(() => {
+				const rect = item.element().getBoundingClientRect();
+				const bounds = list.getBoundingClientRect();
+				return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+			})
+			.toBe(true);
+		expect(window.scrollY).toBe(baseline);
+	}
+);
