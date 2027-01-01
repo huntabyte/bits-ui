@@ -13,6 +13,7 @@
 		ref = $bindable(null),
 		// for safari
 		tabindex = 0,
+		"aria-label": ariaLabel = "Previous",
 		...restProps
 	}: CalendarPrevButtonProps = $props();
 
@@ -24,7 +25,9 @@
 		),
 	});
 
-	const mergedProps = $derived(mergeProps(restProps, prevButtonState.props, { tabindex }));
+	const mergedProps = $derived(
+		mergeProps(restProps, prevButtonState.props, { tabindex, "aria-label": ariaLabel })
+	);
 </script>
 
 {#if child}

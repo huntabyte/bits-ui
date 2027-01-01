@@ -71,6 +71,7 @@ interface CalendarRootStateOpts
 			numberOfMonths: number;
 			locale: string;
 			calendarLabel: string;
+			headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
 			type: "single" | "multiple";
 			readonly: boolean;
 			disableDaysOutsideMonth: boolean;
@@ -285,6 +286,7 @@ export class CalendarRootState {
 			const removeHeading = createAccessibleHeading({
 				calendarNode: this.opts.ref.current,
 				label: this.fullCalendarLabel,
+				level: this.opts.headingLevel.current,
 				accessibleHeadingId: this.accessibleHeadingId,
 			});
 			return removeHeading;
@@ -779,7 +781,6 @@ export class CalendarNextButtonState {
 				id: this.opts.id.current,
 				role: "button",
 				type: "button",
-				"aria-label": "Next",
 				"aria-disabled": boolToStr(this.isDisabled),
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				disabled: this.isDisabled,
@@ -824,7 +825,6 @@ export class CalendarPrevButtonState {
 				id: this.opts.id.current,
 				role: "button",
 				type: "button",
-				"aria-label": "Previous",
 				"aria-disabled": boolToStr(this.isDisabled),
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				disabled: this.isDisabled,

@@ -40,9 +40,16 @@
 					{#each navigation.sidebar as navItem, index (index)}
 						<div class="flex flex-col pt-3" data-index={index}>
 							<h4
-								class="mb-2 px-5 text-sm font-medium text-muted-foreground uppercase"
+								class="mb-2 flex items-center px-5 text-sm font-medium text-muted-foreground uppercase"
 							>
 								{navItem.title}
+								{#if navItem.label}
+									<span
+										class="ml-2 rounded-[4px] bg-[#FCDAFE] px-1.5 py-0.5 text-[0.65rem] leading-none font-semibold tracking-normal text-[#2A266B] normal-case"
+									>
+										{navItem.label}
+									</span>
+								{/if}
 							</h4>
 							<div class="flex flex-col">
 								{#if navItem.title === "Overview"}

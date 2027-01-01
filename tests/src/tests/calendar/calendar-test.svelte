@@ -1,7 +1,10 @@
 <script lang="ts" module>
 	import { CalendarDateTime, ZonedDateTime } from "@internationalized/date";
 	import { Calendar, type CalendarSingleRootProps } from "bits-ui";
-	export type CalendarSingleTestProps = CalendarSingleRootProps;
+	export type CalendarSingleTestProps = CalendarSingleRootProps & {
+		prevLabel?: string;
+		nextLabel?: string;
+	};
 </script>
 
 <script lang="ts">
@@ -9,6 +12,8 @@
 		placeholder,
 		value,
 		type: _type = "single",
+		prevLabel,
+		nextLabel,
 		...restProps
 	}: CalendarSingleTestProps = $props();
 
@@ -27,9 +32,13 @@
 	<Calendar.Root type="single" bind:placeholder bind:value {...restProps} data-testid="calendar">
 		{#snippet children({ months, weekdays })}
 			<Calendar.Header data-testid="header">
-				<Calendar.PrevButton data-testid="prev-button">Prev</Calendar.PrevButton>
+				<Calendar.PrevButton data-testid="prev-button" aria-label={prevLabel}
+					>Prev</Calendar.PrevButton
+				>
 				<Calendar.Heading data-testid="heading" />
-				<Calendar.NextButton data-testid="next-button">Next</Calendar.NextButton>
+				<Calendar.NextButton data-testid="next-button" aria-label={nextLabel}
+					>Next</Calendar.NextButton
+				>
 			</Calendar.Header>
 			<div>
 				{#each months as month, i (i)}

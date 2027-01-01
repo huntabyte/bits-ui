@@ -6,7 +6,9 @@
 	import type { TocItem } from "#lib/utils/use-toc.svelte.js";
 	import Toc from "./toc/toc.svelte";
 	import type { APISchema } from "#lib/content/types.js";
+	import type { AgentSupportSchema } from "#lib/content/agent-support.js";
 	import type { DocMetadata } from "#lib/utils/docs.js";
+	import AgentSection from "./agent-section.svelte";
 	import DocPageHeader from "./doc-page-header.svelte";
 	import SidebarSponsor from "./sidebar-sponsor.svelte";
 	import DocsPager from "./docs-pager.svelte";
@@ -15,10 +17,12 @@
 		component,
 		metadata,
 		schemas = [],
+		agentSupport,
 	}: {
 		component: Component;
 		metadata: DocMetadata;
 		schemas?: APISchema[];
+		agentSupport?: AgentSupportSchema;
 	} = $props();
 
 	const PageComponent = $derived(component);
@@ -36,10 +40,27 @@
 		};
 	});
 
-	const fullToc = $derived(apiSchemaToc ? [...metadata.toc, apiSchemaToc] : metadata.toc);
+	const agentSupportToc: TocItem | null = $derived.by(() => {
+		if (!agentSupport) return null;
+		return {
+			title: "Agent Support",
+			url: "#agent-support",
+		};
+	});
+
+	const fullToc = $derived([
+		...metadata.toc,
+		...(apiSchemaToc ? [apiSchemaToc] : []),
+		...(agentSupportToc ? [agentSupportToc] : []),
+	]);
+	const metaTitle = $derived(
+		page.url.pathname.startsWith("/docs/agents/")
+			? `${metadata.title} - Agents`
+			: metadata.title
+	);
 </script>
 
-<Metadata {...metadata} />
+<Metadata {...metadata} title={metaTitle} />
 
 <div
 	class={cn(
@@ -63,6 +84,9 @@
 		<main class="markdown pb-24" id="main-content">
 			<DocPageHeader {metadata} />
 			<PageComponent {schemas} />
+			{#if agentSupport}
+				<AgentSection {agentSupport} />
+			{/if}
 			<DocsPager />
 		</main>
 	</div>

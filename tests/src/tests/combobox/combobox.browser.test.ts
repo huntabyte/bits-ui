@@ -16,6 +16,8 @@ import ComboboxMultiChipsTest, {
 } from "./combobox-multi-chips-test.svelte";
 import { expectExists, expectNotExists, waitForDismissibleLayer } from "../browser-utils";
 import ComboboxFieldsetDisabledTest from "./combobox-fieldset-disabled-test.svelte";
+import ComboboxPageScrollTest from "./combobox-page-scroll-test.svelte";
+import DisabledOptionTest from "../select/disabled-option-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -259,6 +261,22 @@ describe("combobox - single", () => {
 		await expect
 			.element(t.group)
 			.toHaveAttribute("aria-labelledby", t.groupHeading.element().id);
+	});
+
+	it("should point the input's `aria-controls` at the listbox only while it is mounted", async () => {
+		const t = await setupSingle();
+		await expect.element(t.input).not.toHaveAttribute("aria-controls");
+
+		(t.input.element() as HTMLElement).focus();
+		await t.user.keyboard(kbd.ARROW_DOWN);
+		const listbox = page.getByRole("listbox");
+		await expect.element(listbox).toBeInTheDocument();
+		await expect.element(t.input).toHaveAttribute("aria-expanded", "true");
+		await expect.element(t.input).toHaveAttribute("aria-controls", listbox.element().id);
+
+		await t.user.keyboard(kbd.ESCAPE);
+		await expect.element(listbox).not.toBeInTheDocument();
+		await expect.element(t.input).not.toHaveAttribute("aria-controls");
 	});
 
 	it("should select item with the enter key", async () => {
@@ -639,8 +657,8 @@ describe("combobox - single", () => {
 		await t.trigger.click();
 		await expectExists(t.getContent());
 		await t.rerender({ disabled: true });
-		await page.getByTestId("2").click();
-		await expect.element(t.valueBinding).toMatchTextContent("1");
+		await page.getByTestId("2").click({ force: true });
+		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
 
@@ -663,6 +681,94 @@ describe("combobox - single", () => {
 		await expect.element(t.valueBinding).toMatchTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{ multiple: false, key: kbd.ENTER },
+		{ multiple: true, key: kbd.ENTER },
+	])(
+		"ignores $key on a highlighted option that becomes disabled (multiple: $multiple)",
+		async ({ multiple, key }) => {
+			const onValueChange = vi.fn();
+			await render(DisabledOptionTest, {
+				combobox: true,
+				multiple,
+				onValueChange,
+			});
+			const control = page.getByTestId("control").element() as HTMLElement;
+			control.focus();
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			await expect
+				.element(page.getByRole("option", { name: "Morning" }))
+				.toHaveAttribute("data-highlighted");
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			const option = page.getByTestId("afternoon");
+			await expect.element(option).toHaveAttribute("data-highlighted");
+			const node = option.element();
+			(page.getByTestId("disable-option").element() as HTMLButtonElement).click();
+			await expect.element(option).toHaveAttribute("data-disabled");
+			expect(option.element()).toBe(node);
+			expect(document.activeElement).toBe(control);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
+
+	it("ignores Enter after hovering an already-disabled option", async () => {
+		const onValueChange = vi.fn();
+		const t = await setupSingle(
+			{ value: "1", onValueChange },
+			testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+		);
+		const input = t.input.element() as HTMLElement;
+		input.focus();
+		await t.user.keyboard(kbd.ARROW_DOWN);
+		await expect.element(page.getByTestId("1")).toHaveAttribute("data-highlighted");
+		const option = page.getByTestId("2");
+		await expect.element(option).toHaveAttribute("data-disabled");
+		await t.user.hover(option);
+		await expect.element(t.input).toHaveAttribute("aria-activedescendant", option.element().id);
+		expect(document.activeElement).toBe(input);
+		await t.user.keyboard(kbd.ENTER);
+		expect(onValueChange).not.toHaveBeenCalled();
+	});
+
+	it("should scroll only the viewport, not the page, when highlighting an item that overflows the window", async () => {
+		render(ComboboxPageScrollTest);
+		const input = page.getByTestId("input");
+		const inputEl = input.element() as HTMLElement;
+		window.scrollTo(
+			0,
+			// the input sits at the bottom edge, so the first item opens below the fold
+			inputEl.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 5
+		);
+		await new Promise((r) => setTimeout(r, 50));
+		const baselineY = window.scrollY;
+		expect(baselineY).toBeGreaterThan(0);
+
+		// open from the keyboard: a pointer click lets the driver scroll the page itself
+		inputEl.focus({ preventScroll: true });
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expectExists(page.getByTestId("content"));
+		await expect.element(page.getByTestId("0")).toHaveAttribute("data-highlighted");
+		await new Promise((r) => setTimeout(r, 100));
+		expect(window.scrollY).toBe(baselineY);
+
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(page.getByTestId("1")).toHaveAttribute("data-highlighted");
+		await new Promise((r) => setTimeout(r, 50));
+		expect(window.scrollY).toBe(baselineY);
+	});
+
+	it.each(["right", "middle"] as const)(
+		"should not select an item on a %s click",
+		async (button) => {
+			const onValueChange = vi.fn();
+			const t = await openSingle({ onValueChange });
+			await page.getByTestId("1").click({ button });
+			expect(onValueChange).not.toHaveBeenCalled();
+			await expectExists(t.content);
+		}
+	);
 });
 
 // ////////////////////////////////////
@@ -947,6 +1053,27 @@ describe("combobox - multiple", () => {
 		await expect.element(t.getHiddenInputs()[0]).toHaveValue("2");
 		const [_, item2] = getItems(page.getByTestId);
 		await expectSelected(item2);
+	});
+
+	it("should block form submission without a selection when required", async () => {
+		const submit = vi.fn();
+		const t = await setupMultiple({
+			required: true,
+			onFormSubmit: (data) => submit(data.getAll("test")),
+		});
+
+		await t.submit.click();
+		expect(submit).not.toHaveBeenCalled();
+		await expect.element(t.input).toHaveFocus();
+
+		await t.trigger.click();
+		await page.getByRole("option", { name: "B" }).click();
+		await t.submit.click();
+		expect(submit).toHaveBeenCalledExactlyOnceWith(["2"]);
+
+		await t.valueBinding.click();
+		await t.submit.click();
+		expect(submit).toHaveBeenCalledTimes(1);
 	});
 
 	it("should submit an empty array when the user submits the form without selecting any items", async () => {
@@ -1300,7 +1427,8 @@ describe("Activation without a pointer press", () => {
 		await expect.element(t.openBinding).toMatchTextContent("true");
 	});
 
-	it("should not toggle again on the click that ends a tap", async () => {
+	// Chromium 133 reports 0 for a tap whose pointer events were default-prevented
+	it.each([1, 0])("should not toggle again on a tap's click with detail %i", async (detail) => {
 		const onOpenChange = vi.fn();
 		const t = await setupSingle({ onOpenChange });
 		const trigger = t.trigger.element();
@@ -1319,8 +1447,14 @@ describe("Activation without a pointer press", () => {
 		// a touch click can arrive in a later task than the `pointerup` (Chromium on Android)
 		await new Promise((resolve) => setTimeout(resolve));
 		trigger.dispatchEvent(
-			new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+			new PointerEvent("click", {
+				bubbles: true,
+				cancelable: true,
+				pointerType: "touch",
+				detail,
+			})
 		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
 		await expectExists(t.getContent());
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});

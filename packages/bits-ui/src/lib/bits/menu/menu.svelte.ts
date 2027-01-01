@@ -38,6 +38,7 @@ import {
 	isElement,
 	isElementOrSVGElement,
 	isHTMLElement,
+	isPresslessClick,
 } from "#lib/internal/is.js";
 import { kbd } from "#lib/internal/kbd.js";
 import {
@@ -57,6 +58,7 @@ import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
 import { RovingFocusGroup } from "#lib/internal/roving-focus-group.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import { arraysAreEqual } from "#lib/internal/arrays.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 import { CONTEXT_MENU_TRIGGER_ATTR } from "./context-menu-attributes.js";
 
@@ -879,6 +881,30 @@ export class MenuMenuState {
 					this.opts.open.current = false;
 				}
 			);
+		} else {
+			const menuItemSelector =
+				'[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+			registerBitAgent(this, {
+				component: this.root.opts.variant.current,
+				getElements: () => [
+					this.triggerNode,
+					...(this.opts.open.current ? [this.contentNode] : []),
+				],
+				getState: () => ({ open: this.opts.open.current }),
+				pressTarget: {
+					getContainer: () => this.contentNode,
+					selector: menuItemSelector,
+					exposeButtons: true,
+					open: () => this.onOpen(),
+				},
+				actions: {
+					setOpen: (open: unknown) => {
+						this.opts.open.current = Boolean(open);
+					},
+					open: () => this.onOpen(),
+					close: () => this.onClose(),
+				},
+			});
 		}
 	}
 
@@ -969,6 +995,8 @@ export class MenuContentState {
 		this.#handleTypeaheadSearch = new DOMTypeahead({
 			getActiveElement: () => this.domContext.getActiveElement(),
 			getWindow: () => this.domContext.getWindow(),
+			getItemText: (item) =>
+				item.getAttribute("data-text-value")?.trim() || (item.textContent?.trim() ?? ""),
 		}).handleTypeaheadSearch;
 		this.rovingFocusGroup = new RovingFocusGroup({
 			rootNode: boxWith(() => this.parentMenu.contentNode),
@@ -1225,6 +1253,7 @@ interface MenuItemSharedStateOpts
 		WithRefOpts,
 		ReadableBoxedValues<{
 			disabled: boolean;
+			textValue: string | undefined;
 		}> {}
 
 class MenuItemSharedState {
@@ -1287,6 +1316,7 @@ class MenuItemSharedState {
 				"aria-disabled": boolToStr(this.opts.disabled.current),
 				"data-disabled": boolToEmptyStrOrUndef(this.opts.disabled.current),
 				"data-highlighted": this.#isFocused ? "" : undefined,
+				"data-text-value": this.opts.textValue.current,
 				[this.content.parentMenu.root.getBitsAttr("item")]: "",
 				//
 				onpointermove: this.onpointermove,
@@ -1846,9 +1876,9 @@ export class DropdownMenuTriggerState {
 		/**
 		 * MacOS VoiceOver sends a click in Safari/Firefox bypassing the keydown event
 		 * when V0+Space is pressed. Since we already handle the keydown event and the
-		 * pointerdown events separately, we ignore it if the detail is not 0.
+		 * pointer events separately, we ignore any click that a press comes before.
 		 */
-		if (this.opts.disabled.current || e.detail !== 0) return;
+		if (this.opts.disabled.current || !isPresslessClick(e)) return;
 		this.parentMenu.toggleOpen();
 		e.preventDefault();
 	};
@@ -1934,6 +1964,9 @@ export class ContextMenuTriggerState {
 		getBoundingClientRect: () => DOMRect.fromRect({ width: 0, height: 0, ...this.#point }),
 	});
 	#longPressTimer: number | null = null;
+	#pressStart = { x: 0, y: 0 };
+	// the current press opened the menu, so its click is used up
+	#longPressed = false;
 
 	constructor(opts: ContextMenuTriggerStateOpts, parentMenu: MenuMenuState) {
 		this.opts = opts;
@@ -1944,6 +1977,7 @@ export class ContextMenuTriggerState {
 		this.onpointermove = this.onpointermove.bind(this);
 		this.onpointercancel = this.onpointercancel.bind(this);
 		this.onpointerup = this.onpointerup.bind(this);
+		this.onclickcapture = this.onclickcapture.bind(this);
 
 		watch(
 			() => this.#point,
@@ -1987,17 +2021,21 @@ export class ContextMenuTriggerState {
 	}
 
 	onpointerdown(e: BitsPointerEvent) {
+		this.#longPressed = false;
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
 		this.#clearLongPressTimer();
-		this.#longPressTimer = getWindow(this.opts.ref.current).setTimeout(
-			() => this.#handleOpen(e),
-			700
-		);
+		this.#pressStart = { x: e.clientX, y: e.clientY };
+		this.#longPressTimer = getWindow(this.opts.ref.current).setTimeout(() => {
+			this.#longPressed = true;
+			this.#handleOpen(e);
+		}, 700);
 	}
 
 	onpointermove(e: BitsPointerEvent) {
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
-		this.#clearLongPressTimer();
+		// a held finger is never perfectly still; 10px matches iOS's allowableMovement
+		const { x, y } = this.#pressStart;
+		if (Math.hypot(e.clientX - x, e.clientY - y) > 10) this.#clearLongPressTimer();
 	}
 
 	onpointercancel(e: BitsPointerEvent) {
@@ -2008,6 +2046,15 @@ export class ContextMenuTriggerState {
 	onpointerup(e: BitsPointerEvent) {
 		if (this.opts.disabled.current || isMouseEvent(e)) return;
 		this.#clearLongPressTimer();
+		if (this.#longPressed) e.preventDefault();
+	}
+
+	onclickcapture(e: BitsMouseEvent) {
+		// keyboard and programmatic clicks are not the press's
+		if (!this.#longPressed || isPresslessClick(e)) return;
+		this.#longPressed = false;
+		e.preventDefault();
+		e.stopPropagation();
 	}
 
 	readonly props = $derived.by(
@@ -2022,7 +2069,10 @@ export class ContextMenuTriggerState {
 				onpointerdown: this.onpointerdown,
 				onpointermove: this.onpointermove,
 				onpointercancel: this.onpointercancel,
+				// a pen isn't captured, so it can leave without a move past the limit
+				onpointerleave: this.onpointercancel,
 				onpointerup: this.onpointerup,
+				onclickcapture: this.onclickcapture,
 				oncontextmenu: this.oncontextmenu,
 				...this.attachment,
 			}) as const

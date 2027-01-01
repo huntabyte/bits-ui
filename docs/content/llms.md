@@ -1,5 +1,5 @@
 ---
-title: LLMs
+title: llms.txt
 description: How to access LLM-friendly versions of Bits UI documentation.
 ---
 

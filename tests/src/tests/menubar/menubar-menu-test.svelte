@@ -7,16 +7,17 @@
 		radio?: string;
 		subRadio?: string;
 		open?: boolean;
+		triggerProps?: Omit<Menubar.TriggerProps, "children" | "child">;
 		subTriggerProps?: Omit<Menubar.SubTriggerProps, "children" | "child" | "asChild">;
 	};
 </script>
 
 <script lang="ts">
-	let { id, subTriggerProps, ...restProps }: MenubarMenuProps = $props();
+	let { id, triggerProps, subTriggerProps, ...restProps }: MenubarMenuProps = $props();
 </script>
 
 <Menubar.Menu {...restProps}>
-	<Menubar.Trigger data-testid="{id}-trigger">open</Menubar.Trigger>
+	<Menubar.Trigger data-testid="{id}-trigger" {...triggerProps}>open</Menubar.Trigger>
 	<Menubar.Content data-testid="{id}-content">
 		<Menubar.Separator data-testid="{id}-separator" />
 		<Menubar.Group data-testid="{id}-group">

@@ -345,3 +345,75 @@
 		@apply relative touch-manipulation after:absolute after:-inset-2;
 	}
 }
+
+@keyframes agent-value-flash {
+	from {
+		background-color: color-mix(in srgb, var(--tertiary) 30%, transparent);
+	}
+
+	to {
+		background-color: transparent;
+	}
+}
+
+@keyframes agent-approval-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes agent-dot-pulse {
+	0%,
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	50% {
+		opacity: 0.45;
+		transform: scale(0.85);
+	}
+}
+
+[data-agent-active] {
+	outline: 2px solid var(--tertiary);
+	outline-offset: 3px;
+	transition: outline-color 120ms ease;
+}
+
+.agent-ring-fade {
+	outline: 2px solid transparent;
+	outline-offset: 3px;
+	transition: outline-color 400ms ease;
+}
+
+.agent-value-flash {
+	animation: agent-value-flash 900ms ease-out;
+}
+
+.agent-approval-enter {
+	animation: agent-approval-in 160ms ease-out;
+}
+
+.agent-dot-pulse {
+	animation: agent-dot-pulse 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-agent-active],
+	.agent-ring-fade {
+		transition: none;
+	}
+
+	.agent-value-flash,
+	.agent-approval-enter,
+	.agent-dot-pulse {
+		animation: none;
+	}
+}

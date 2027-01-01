@@ -11,6 +11,7 @@
 	let {
 		id = createId(uid),
 		disabled = false,
+		textValue,
 		ref = $bindable(null),
 		children,
 		child,
@@ -21,6 +22,7 @@
 
 	const subTriggerState = MenuSubTriggerState.create({
 		disabled: boxWith(() => disabled),
+		textValue: boxWith(() => textValue),
 		onSelect: boxWith(() => onSelect),
 		id: boxWith(() => id),
 		ref: boxWith(

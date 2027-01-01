@@ -27,6 +27,7 @@ import { isElement, isTouch } from "#lib/internal/is.js";
 import type { Measurable } from "#lib/internal/floating-svelte/types.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import { SafePolygon } from "#lib/internal/safe-polygon.svelte.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 import { isTabbable } from "tabbable";
 
 const popoverAttrs = createBitsAttrs({
@@ -91,6 +92,34 @@ export class PopoverRootState {
 				}
 			}
 		);
+
+		registerBitAgent(this, {
+			component: "popover",
+			getElements: () => [
+				this.triggerNode,
+				...(this.opts.open.current ? [this.contentNode] : []),
+			],
+			getState: () => ({ open: this.opts.open.current }),
+			pressTarget: {
+				getContainer: () => this.contentNode,
+				exposeButtons: true,
+				open: () => {
+					this.#clearCloseTimeout();
+					this.opts.open.current = true;
+				},
+			},
+			actions: {
+				setOpen: (open: unknown) => {
+					this.#clearCloseTimeout();
+					this.opts.open.current = Boolean(open);
+				},
+				open: () => {
+					this.#clearCloseTimeout();
+					this.opts.open.current = true;
+				},
+				close: () => this.handleClose(),
+			},
+		});
 	}
 
 	setDomContext(ctx: DOMContext) {
@@ -259,6 +288,10 @@ export class PopoverTriggerState {
 	onclick(e: BitsMouseEvent) {
 		if (this.opts.disabled.current) return;
 		if (e.button !== 0) return;
+		const doc = e.currentTarget.ownerDocument;
+		if (!doc.activeElement || doc.activeElement === doc.body) {
+			e.currentTarget.focus({ preventScroll: true });
+		}
 
 		this.#clearAllTimeouts();
 
