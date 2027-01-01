@@ -5,6 +5,7 @@ import {
 	srOnlyStyles,
 	attachRef,
 	getWindow,
+	type WritableBox,
 	type WritableBoxedValues,
 	type ReadableBoxedValues,
 } from "svelte-toolbelt";
@@ -23,6 +24,7 @@ import { createBitsAttrs, boolToStr, boolToEmptyStrOrUndef } from "#lib/internal
 import { getFirstNonCommentChild } from "#lib/internal/dom.js";
 import { computeCommandScore } from "./index.js";
 import { cssEscape } from "#lib/internal/css-escape.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const COMMAND_VALUE_ATTR = "data-value";
 
@@ -113,7 +115,23 @@ export class CommandRootState {
 	key = $state(0);
 	viewportNode = $state<HTMLElement | null>(null);
 	inputNode = $state<HTMLElement | null>(null);
+	inputValueBox: WritableBox<string> | null = null;
 	labelNode = $state<HTMLElement | null>(null);
+	/** id of the rendered item whose value is selected; items publish it so it follows the element, not the value */
+	selectedItemId = $state<string | undefined>(undefined);
+	// plain mirror: effect teardowns read the pre-update value of `selectedItemId`
+	#selectedItemIdRaw: string | undefined;
+
+	setSelectedItemId(id: string) {
+		this.#selectedItemIdRaw = id;
+		this.selectedItemId = id;
+	}
+
+	clearSelectedItemId(id: string) {
+		if (this.#selectedItemIdRaw !== id) return;
+		this.#selectedItemIdRaw = undefined;
+		this.selectedItemId = undefined;
+	}
 	// published state that the components and other things can react to
 	commandState = $state.raw<CommandState>(defaultState);
 	// internal state that we mutate in batches and publish to the `state` at once
@@ -180,6 +198,55 @@ export class CommandRootState {
 		this.onkeydown = this.onkeydown.bind(this);
 		onDestroyEffect(() => {
 			this.#isDestroyed = true;
+		});
+
+		registerBitAgent(this, {
+			component: "command",
+			getElements: () => [this.inputNode, this.opts.ref.current],
+			getState: () => ({
+				search: this._commandState.search,
+				value: this._commandState.value,
+			}),
+			getItems: () =>
+				this.getValidItems().map((el) => ({
+					value: el.getAttribute(COMMAND_VALUE_ATTR) ?? "",
+					element: el,
+					...(el.getAttribute("aria-disabled") === "true" ? { disabled: true } : {}),
+				})),
+			pressTarget: {
+				getContainer: () => this.viewportNode ?? this.opts.ref.current,
+				selector: COMMAND_ITEM_SELECTOR,
+			},
+			actions: {
+				setSearch: (q: unknown) => {
+					const next = q == null ? "" : String(q);
+					if (this.inputValueBox) {
+						this.inputValueBox.current = next;
+					}
+					this.setState("search", next);
+					if (this.inputNode instanceof HTMLInputElement) {
+						if (this.inputNode.value !== next) {
+							this.inputNode.value = next;
+						}
+						this.inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				},
+				setValue: (v: unknown) => {
+					this.setValue(v == null ? "" : String(v));
+				},
+				clear: () => {
+					if (this.inputValueBox) {
+						this.inputValueBox.current = "";
+					}
+					this.setState("search", "");
+					if (this.inputNode instanceof HTMLInputElement) {
+						if (this.inputNode.value !== "") {
+							this.inputNode.value = "";
+						}
+						this.inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				},
+			},
 		});
 	}
 
@@ -316,7 +383,7 @@ export class CommandRootState {
 	}
 
 	#selectFirstItemIfValueMissing(value: string): void {
-		afterTick(() => {
+		this.#afterTick(() => {
 			if (this._commandState.value !== value) return;
 
 			const selectedItemExists = this.getValidItems().some(
@@ -701,19 +768,14 @@ export class CommandRootState {
 
 		this.#scheduleUpdate();
 		return () => {
-			const selectedItem = this.#getSelectedItem();
+			const selectedValue = this.#isDestroyed ? undefined : this.opts.value.current;
 			this.allItems.delete(id);
 			this.commandState.filtered.items.delete(id);
 
 			this.#filterItems();
 
-			if (selectedItem?.getAttribute("id") === id) {
-				const selectedValue = selectedItem.getAttribute(COMMAND_VALUE_ATTR);
-				if (selectedValue) {
-					this.#selectFirstItemIfValueMissing(selectedValue);
-				} else {
-					this.#selectFirstItem();
-				}
+			if (selectedValue === id) {
+				this.#selectFirstItemIfValueMissing(selectedValue);
 			}
 
 			this.#scheduleUpdate();
@@ -1352,18 +1414,16 @@ export class CommandInputState {
 	readonly opts: CommandInputStateOpts;
 	readonly root: CommandRootState;
 	readonly attachment: RefAttachment;
-	readonly #selectedItemId = $derived.by(() => {
-		const item = this.root.viewportNode?.querySelector<HTMLElement>(
-			`${COMMAND_ITEM_SELECTOR}[${COMMAND_VALUE_ATTR}="${cssEscape(this.root.opts.value.current)}"]`
-		);
-		if (item === undefined || item === null) return;
-		return item.getAttribute("id") ?? undefined;
-	});
-
 	constructor(opts: CommandInputStateOpts, root: CommandRootState) {
 		this.opts = opts;
 		this.root = root;
+		this.root.inputValueBox = this.opts.value;
 		this.attachment = attachRef(this.opts.ref, (v) => (this.root.inputNode = v));
+		onDestroyEffect(() => {
+			if (this.root.inputValueBox === this.opts.value) {
+				this.root.inputValueBox = null;
+			}
+		});
 		watch(
 			() => this.opts.ref.current,
 			() => {
@@ -1398,7 +1458,7 @@ export class CommandInputState {
 				"aria-expanded": boolToStr(true),
 				"aria-controls": this.root.viewportNode?.id ?? undefined,
 				"aria-labelledby": this.root.labelNode?.id ?? undefined,
-				"aria-activedescendant": this.#selectedItemId,
+				"aria-activedescendant": this.root.selectedItemId,
 				...this.attachment,
 			}) as const
 	);
@@ -1481,6 +1541,13 @@ export class CommandItemState {
 				);
 				this.opts.ref.current?.setAttribute(COMMAND_VALUE_ATTR, this.trueValue);
 			}
+		});
+
+		watch([() => this.isSelected, () => this.shouldRender, () => this.opts.id.current], () => {
+			if (!this.isSelected || !this.shouldRender) return;
+			const id = this.opts.id.current;
+			this.root.setSelectedItemId(id);
+			return () => this.root.clearSelectedItemId(id);
 		});
 
 		// bindings

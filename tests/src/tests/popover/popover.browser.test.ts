@@ -20,6 +20,8 @@ import PopoverHoverTest, { type PopoverHoverTestProps } from "./popover-hover-te
 import PopoverHiddenTriggerTabsTest from "./popover-hidden-trigger-tabs-test.svelte";
 import PopoverScrollJitterTest from "./popover-scroll-jitter-test.svelte";
 import PopoverHideWhenDetachedTest from "./popover-hide-when-detached-test.svelte";
+import PopoverEditorToolbarTest from "./popover-editor-toolbar-test.svelte";
+import PopoverLateTriggerTest from "./popover-late-trigger-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -100,6 +102,23 @@ it("should apply custom style prop to content (static)", async () => {
 	await expectExists(t.getContent());
 	const contentEl = t.getContent().element() as HTMLElement;
 	expect(contentEl.style.backgroundColor).toBe("rgb(0, 255, 0)");
+});
+
+it("should set role=dialog on content to match the trigger's aria-haspopup", async () => {
+	const t = await open();
+	await expect.element(t.trigger).toHaveAttribute("aria-haspopup", "dialog");
+	await expect.element(t.content).toHaveAttribute("role", "dialog");
+});
+
+it("should set role=dialog on content (static)", async () => {
+	const t = await setup({}, PopoverForceMountTest);
+	await expectExists(t.getContent());
+	await expect.element(t.getContent()).toHaveAttribute("role", "dialog");
+});
+
+it("should allow overriding the content role", async () => {
+	const t = await open({ contentProps: { role: "region" } });
+	await expect.element(t.content).toHaveAttribute("role", "region");
 });
 
 it("should have bits data attrs for overlay", async () => {
@@ -436,6 +455,48 @@ it("should restore focus to the trigger that opened the popover", async () => {
 	await expect.element(page.getByTestId("trigger-3")).toHaveFocus();
 });
 
+describe("triggers that mount after the root", () => {
+	async function expectAnchoredTo(triggerId: string) {
+		const trigger = page.getByTestId(triggerId);
+		await trigger.click();
+		const content = page.getByTestId("content");
+		await expectExists(content);
+		await expect
+			.poll(() => {
+				const t = (trigger.element() as HTMLElement).getBoundingClientRect();
+				const c = (content.element() as HTMLElement).getBoundingClientRect();
+				return Math.abs(c.top - t.bottom) < 20 && Math.abs(c.left - t.left) < 100;
+			})
+			.toBe(true);
+		await userEvent.keyboard(kbd.ESCAPE);
+		await expectNotExists(content);
+	}
+
+	it("should anchor the content to a trigger mounted after the root", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await expectAnchoredTo("trigger-1");
+	});
+
+	it("should anchor the content to a trigger that remounts", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-first").click();
+		await expectAnchoredTo("trigger-1");
+	});
+
+	it("should keep anchoring to the first trigger after a second is added and removed", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-second").click();
+		await expectAnchoredTo("trigger-2");
+		await page.getByTestId("toggle-second").click();
+		await expectNotExists(page.getByTestId("trigger-2"));
+		await expectAnchoredTo("trigger-1");
+	});
+});
+
 it("should render overlay when popover is open", async () => {
 	await open({ withOverlay: true });
 	await expectExists(page.getByTestId("overlay"));
@@ -501,6 +562,14 @@ it("should pass open snippet prop to overlay children", async () => {
 
 	await page.getByTestId("trigger").click();
 	await expect.element(overlayChild).toHaveAttribute("data-open", "true");
+});
+
+it("should keep focus on an external editor when the trigger prevents mousedown focus", async () => {
+	await render(PopoverEditorToolbarTest);
+	(page.getByTestId("editor").element() as HTMLElement).focus();
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+	await expect.element(page.getByTestId("editor")).toHaveFocus();
 });
 
 describe("openOnHover", () => {

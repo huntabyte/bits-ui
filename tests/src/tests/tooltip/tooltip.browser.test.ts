@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { mount, unmount, type Component } from "svelte";
+import { mount, unmount, tick, type Component } from "svelte";
 import { getTestKbd } from "../utils.js";
 import TooltipTest, { type TooltipTestProps } from "./tooltip-test.svelte";
 import type { TooltipForceMountTestProps } from "./tooltip-force-mount-test.svelte";
@@ -21,6 +21,7 @@ import TooltipTetherGapTest from "./tooltip-tether-gap-test.svelte";
 import TooltipScrollContainerTest from "./tooltip-scroll-container-test.svelte";
 import TooltipTriggerTeardownTest from "./tooltip-trigger-teardown-test.svelte";
 import TooltipTriggerDetachTest from "./tooltip-trigger-detach-test.svelte";
+import TooltipTetherRegistryTest from "./tooltip-tether-registry-test.svelte";
 import { expectExists, expectNotExists, observeTransitionAttrs } from "../browser-utils";
 import { page, userEvent } from "vitest/browser";
 
@@ -141,6 +142,22 @@ it("should open on focus and close on blur", async () => {
 	(t.trigger.element() as HTMLElement).blur();
 	await expectNotExists(page.getByTestId("content"));
 });
+
+it.each(["root", "provider"] as const)(
+	"should close when the %s becomes disabled while open",
+	async (source) => {
+		const t = await render(TooltipTest);
+		const trigger = page.getByTestId("trigger");
+		(trigger.element() as HTMLElement).focus();
+		await expectExists(page.getByTestId("content"));
+
+		await t.rerender(
+			source === "root" ? { disabled: true } : { providerProps: { disabled: true } }
+		);
+		await expectNotExists(page.getByTestId("content"));
+		await expect.element(page.getByTestId("binding")).toHaveTextContent("false");
+	}
+);
 
 it.each([false, true])(
 	"should stay open on pointer leave while the trigger has keyboard focus (disableHoverableContent: %s)",
@@ -395,6 +412,9 @@ it("provider: should not re-enable delay while switching between tooltips", asyn
 
 	pointerEnter(trigger0El);
 	await expectExists(page.getByTestId("content-0"));
+	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
+	pointerEnter(trigger0El);
+	await tick();
 	expect(trigger0El.getAttribute("data-state")).toBe("delayed-open");
 
 	pointerEnter(trigger1El);
@@ -1116,4 +1136,20 @@ it("should register id and payload changes made while the trigger element is det
 	await page.getByTestId("open-b").click();
 	await expect.element(page.getByTestId("trigger-binding")).toHaveTextContent("trigger-b");
 	await expectContentAnchoredToTrigger();
+});
+
+it("tether: should keep the active payload current while other triggers mount and unmount", async () => {
+	const { component } = await render(TooltipTetherRegistryTest);
+	const content = page.getByTestId("tether-content");
+	component.open();
+	await expect.element(content).toHaveTextContent("first");
+
+	component.setLabel("second");
+	await expect.element(content).toHaveTextContent("second");
+
+	component.setOthers(200);
+	await expect.element(page.getByText("other 199")).toBeInTheDocument();
+	component.setOthers(0);
+	await expectNotExists(page.getByText("other 0"));
+	await expect.element(content).toHaveTextContent("second");
 });

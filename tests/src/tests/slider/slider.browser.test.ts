@@ -372,6 +372,52 @@ describe("range", () => {
 		expectPercentages({ percentages: [80, 100], thumbs: [thumb0, thumb1], range });
 		expect(thumb1).toHaveFocus();
 	});
+
+	it.each([
+		{ key: kbd.END, from: 0, to: 2, expected: [20, 30, 100] },
+		{ key: kbd.HOME, from: 2, to: 0, expected: [0, 10, 20] },
+	])(
+		"should keep the values sorted when $key moves a thumb past two others",
+		async ({ key, from, to, expected }) => {
+			const onValueChange = vi.fn();
+			const onValueCommit = vi.fn();
+			await setup({ value: [10, 20, 30], onValueChange, onValueCommit }, "range");
+
+			(page.getByTestId(`thumb-${from}`).element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+
+			expect(onValueChange).toHaveBeenLastCalledWith(expected);
+			expect(onValueCommit).toHaveBeenLastCalledWith(expected);
+			await expect.element(page.getByTestId(`thumb-${to}`)).toHaveFocus();
+		}
+	);
+
+	it("should keep the values sorted when a fast drag moves a thumb past two others", async () => {
+		const onValueCommit = vi.fn();
+		await setup({ value: [10, 20, 30], onValueCommit }, "range");
+
+		const root = page.getByTestId("root").element() as HTMLElement;
+		const thumb = page.getByTestId("thumb-0").element() as HTMLElement;
+		// the test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const { left, width, top } = root.getBoundingClientRect();
+		const at = (percent: number): PointerEventInit => ({
+			bubbles: true,
+			cancelable: true,
+			clientX: left + (width * percent) / 100,
+			clientY: top,
+		});
+
+		thumb.dispatchEvent(new PointerEvent("pointerdown", at(10)));
+		document.dispatchEvent(new PointerEvent("pointermove", at(50)));
+		await expect.element(page.getByTestId("thumb-2")).toHaveFocus();
+		// the drag goes on with the same value
+		document.dispatchEvent(new PointerEvent("pointermove", at(25)));
+		document.dispatchEvent(new PointerEvent("pointerup", at(25)));
+
+		expect(onValueCommit).toHaveBeenLastCalledWith([20, 25, 30]);
+		await expect.element(page.getByTestId("thumb-1")).toHaveFocus();
+	});
 });
 
 describe("small min, max, step", () => {
@@ -680,6 +726,105 @@ describe("floating point precision", () => {
 		expect(ticks[3]).toHaveAttribute("data-value", "1.3");
 		expect(ticks[4]).toHaveAttribute("data-value", "1.4");
 		expect(ticks[5]).toHaveAttribute("data-value", "1.5");
+	});
+
+	it("should step from `min` when `min` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [0.5],
+			min: 0.5,
+			max: 5.5,
+			step: 1,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(6);
+		expect(ticks[0]).toHaveAttribute("data-value", "0.5");
+		expect(ticks[5]).toHaveAttribute("data-value", "5.5");
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.5");
+
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1.5");
+
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", "5.5");
+	});
+
+	it("should not step past `max` when `max` has more decimal places than `step`", async () => {
+		const t = await setup({
+			value: [1],
+			min: 0,
+			max: 1.5,
+			step: 1,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(2);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1");
+	});
+
+	it("should not step past `max` when `max / step` has a floating point error", async () => {
+		const t = await setup({
+			value: [0.07],
+			min: 0,
+			max: 0.07,
+			step: 0.01,
+		});
+
+		expect(t.getAllByTestId("tick")).toHaveLength(8);
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+		expect(thumb).toHaveAttribute("aria-valuenow", "0.07");
+	});
+
+	it("should step from `min` when `min` is written in exponent notation", async () => {
+		const t = await setup({
+			value: [1.5e-7],
+			min: 1.5e-7,
+			max: 1e-6,
+			step: 1e-7,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(9);
+		expect(ticks[0]).toHaveAttribute("data-value", "1.5e-7");
+		expect(ticks[8]).toHaveAttribute("data-value", "9.5e-7");
+	});
+
+	it("should round a `min` from floating point arithmetic to the decimal places of `step`", async () => {
+		const t = await setup({
+			value: [0.3],
+			min: 0.1 + 0.2,
+			max: 1,
+			step: 0.1,
+		});
+
+		expect(t.getAllByTestId("tick")[0]).toHaveAttribute("data-value", "0.3");
+	});
+
+	it("should reach `max` when `step` divides it but needs 17 significant digits", async () => {
+		const t = await setup({
+			value: [0],
+			min: 0,
+			max: Math.PI,
+			step: Math.PI / 2,
+		});
+
+		const ticks = t.getAllByTestId("tick");
+		expect(ticks).toHaveLength(3);
+		expect(ticks[2]).toHaveAttribute("data-value", String(Math.PI));
+
+		const thumb = page.getByTestId("thumb").element() as HTMLElement;
+		thumb.focus();
+		await userEvent.keyboard(kbd.END);
+		expect(thumb).toHaveAttribute("aria-valuenow", String(Math.PI));
 	});
 });
 
@@ -995,6 +1140,38 @@ describe("labels", () => {
 		});
 	});
 
+	describe("label alignment", () => {
+		it.each([
+			["horizontal", "ltr"],
+			["horizontal", "rtl"],
+			["vertical", "ltr"],
+			["vertical", "rtl"],
+		] as const)("should center labels on the thumb (%s, %s)", async (orientation, dir) => {
+			await setup(
+				{
+					value: [25],
+					step: 25,
+					orientation,
+					dir,
+					style: "display: block; position: relative; width: 200px; height: 200px;",
+				},
+				"labels"
+			);
+
+			const getCenter = (testId: string) => {
+				const rect = page.getByTestId(testId).element().getBoundingClientRect();
+				return orientation === "horizontal"
+					? rect.left + rect.width / 2
+					: rect.top + rect.height / 2;
+			};
+
+			await expect.element(page.getByTestId("thumb-0")).toBeInTheDocument();
+			const thumbCenter = getCenter("thumb-0");
+			expect(getCenter("thumb-label-0")).toBeCloseTo(thumbCenter, 0);
+			expect(getCenter("tick-label-1")).toBeCloseTo(thumbCenter, 0);
+		});
+	});
+
 	describe("labels with custom steps", () => {
 		it("should render correct tick labels for custom step values", async () => {
 			const t = await setup(
@@ -1156,4 +1333,45 @@ describe("layout changes", () => {
 			await vi.waitFor(() => expect(t.thumb.style.left).not.toBe(left));
 		}
 	);
+});
+
+describe("pointer release (#2377)", () => {
+	type OnValueCommit = (value: number | number[]) => void;
+	it.each([
+		{
+			type: "single",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderManyStepsTest, { max: 100, value: 50, onValueCommit }),
+		},
+		{
+			type: "multiple",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderMultiTest, { value: [50], onValueCommit }),
+		},
+	])("ends the $type drag when an element stops pointerup from bubbling", async ({ setup }) => {
+		const onValueCommit = vi.fn<OnValueCommit>();
+		await setup(onValueCommit);
+		const root = page.getByTestId("root").element() as HTMLElement;
+		// the multiple test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const thumb = page.getByTestId("thumb");
+		const { left, width } = root.getBoundingClientRect();
+		const at = (ratio: number) => ({ bubbles: true, clientX: left + width * ratio });
+
+		const panel = document.createElement("div");
+		panel.addEventListener("pointerup", (e) => e.stopPropagation());
+		document.body.appendChild(panel);
+		try {
+			const down = new PointerEvent("pointerdown", { ...at(0.5), buttons: 1 });
+			thumb.element().dispatchEvent(down);
+			document.dispatchEvent(new PointerEvent("pointermove", { ...at(0.7), buttons: 1 }));
+			panel.dispatchEvent(new PointerEvent("pointerup", at(0.7)));
+			document.dispatchEvent(new PointerEvent("pointermove", at(0.2)));
+
+			await expect.element(thumb).toHaveAttribute("aria-valuenow", "70");
+			expect(onValueCommit).toHaveBeenCalledTimes(1);
+		} finally {
+			panel.remove();
+		}
+	});
 });

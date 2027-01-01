@@ -17,7 +17,7 @@ import {
 } from "svelte-toolbelt";
 import type { ScrollAreaType } from "./types.js";
 import type { BitsPointerEvent, RefAttachment, WithRefOpts } from "#lib/internal/types.js";
-import { type Direction, type Orientation, mergeProps, useId } from "#lib/shared/index.js";
+import { type Direction, type Orientation, mergeProps } from "#lib/shared/index.js";
 import { clamp } from "#lib/internal/clamp.js";
 import { debounce } from "#lib/internal/debounce.js";
 import { on } from "svelte/events";
@@ -113,7 +113,6 @@ export class ScrollAreaViewportState {
 	readonly opts: ScrollAreaViewportStateOpts;
 	readonly root: ScrollAreaRootState;
 	readonly attachment: RefAttachment;
-	#contentId = simpleBox(useId());
 	#contentRef = simpleBox<HTMLElement | null>(null);
 	readonly contentAttachment: RefAttachment = attachRef(
 		this.#contentRef,
@@ -142,7 +141,7 @@ export class ScrollAreaViewportState {
 	readonly contentProps = $derived.by(
 		() =>
 			({
-				id: this.#contentId.current,
+				id: `${this.opts.id.current}-content`,
 				"data-scroll-area-content": "",
 				/**
 				 * When horizontal scrollbar is visible: this element should be at least
@@ -737,12 +736,21 @@ export class ScrollAreaScrollbarSharedState {
 		$effect(() => {
 			const maxScrollPos = this.maxScrollPos;
 			const scrollbarNode = this.scrollbar.opts.ref.current;
-			// we want to react to the viewport node changing so we leave this here
-			this.root.viewportNode;
+			const viewport = this.root.viewportNode;
 			const handleWheel = (e: WheelEvent) => {
-				const node = e.target as HTMLElement;
-				const isScrollbarWheel = scrollbarNode?.contains(node);
-				if (isScrollbarWheel) this.handleWheelScroll(e, maxScrollPos);
+				if (!viewport || !scrollbarNode?.contains(e.target as Node)) return;
+				this.handleWheelScroll(e, maxScrollPos);
+
+				// The track sits outside the viewport. Canceling a wheel stops both axes.
+				if (e.defaultPrevented || e.ctrlKey || e.shiftKey) return;
+				const horizontal = this.scrollbar.isHorizontal;
+				const delta = horizontal ? e.deltaX : e.deltaY;
+				const crossDelta = horizontal ? e.deltaY : e.deltaX;
+				if (!delta || Math.abs(delta) < Math.abs(crossDelta)) return;
+
+				const style = getComputedStyle(viewport);
+				const behavior = horizontal ? style.overscrollBehaviorX : style.overscrollBehaviorY;
+				if (behavior === "contain" || behavior === "none") e.preventDefault();
 			};
 
 			const unsubListener = on(this.root.domContext.getDocument(), "wheel", handleWheel, {

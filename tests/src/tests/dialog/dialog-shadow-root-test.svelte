@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Dialog } from "bits-ui";
+	import { Dialog, Popover } from "bits-ui";
 
-	let { portalTo }: { portalTo: HTMLElement } = $props();
+	let { portalTo, withPopover = false }: { portalTo: HTMLElement; withPopover?: boolean } =
+		$props();
 </script>
 
 <Dialog.Root>
@@ -13,6 +14,16 @@
 			<button data-testid="first" tabindex="0">first</button>
 			<button data-testid="second" tabindex="0">second</button>
 			<Dialog.Close data-testid="close">close</Dialog.Close>
+			{#if withPopover}
+				<Popover.Root>
+					<Popover.Trigger data-testid="popover-trigger">popover</Popover.Trigger>
+					<Popover.Portal>
+						<Popover.Content trapFocus={false}>
+							<button data-testid="in-popover">in popover</button>
+						</Popover.Content>
+					</Popover.Portal>
+				</Popover.Root>
+			{/if}
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

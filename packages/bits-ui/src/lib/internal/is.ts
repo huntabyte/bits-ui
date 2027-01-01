@@ -52,6 +52,16 @@ export function isTouch(e: PointerEvent) {
 	return e.pointerType === "touch";
 }
 
+/**
+ * Whether no pointer press came before this click, as with a keyboard, a screen reader or
+ * `element.click()`. `detail` alone can't tell: older Chromium (seen in 133) also reports 0
+ * for a finger or pen tap whose pointer events were default-prevented.
+ */
+export function isPresslessClick(e: MouseEvent) {
+	const { pointerType } = e as PointerEvent;
+	return e.detail === 0 && pointerType !== "touch" && pointerType !== "pen";
+}
+
 export function isFocusVisible(element: Element) {
 	return element.matches(":focus-visible");
 }

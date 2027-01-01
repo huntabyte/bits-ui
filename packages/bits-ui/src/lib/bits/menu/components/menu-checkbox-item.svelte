@@ -17,6 +17,7 @@
 		id = createId(uid),
 		onCheckedChange = noop,
 		disabled = false,
+		textValue,
 		onSelect = noop,
 		closeOnSelect = true,
 		indeterminate = $bindable(false),
@@ -63,6 +64,7 @@
 			),
 			id: boxWith(() => id),
 			disabled: boxWith(() => disabled),
+			textValue: boxWith(() => textValue),
 			onSelect: boxWith(() => handleSelect),
 			ref: boxWith(
 				() => ref,

@@ -81,6 +81,8 @@
 		{#each rootState.opts.value.current as item (item)}
 			<ListboxHiddenInput value={item} />
 		{/each}
+	{:else if required}
+		<ListboxHiddenInput validationOnly />
 	{/if}
 {:else}
 	<ListboxHiddenInput bind:value={rootState.opts.value.current as string} />

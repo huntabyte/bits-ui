@@ -7,7 +7,7 @@
 		label: `Item ${i}`,
 	}));
 
-	let { value = $bindable("") }: { value?: string } = $props();
+	let { value = $bindable(""), scale }: { value?: string; scale?: string } = $props();
 	let open = $state(false);
 </script>
 
@@ -18,7 +18,7 @@
 			<Select.Content
 				data-testid="content"
 				preventScroll={false}
-				style={{ width: "220px", height: "200px", backgroundColor: "white" }}
+				style={{ width: "220px", height: "200px", backgroundColor: "white", scale }}
 			>
 				<Select.Viewport data-testid="viewport">
 					{#each items as item (item.value)}

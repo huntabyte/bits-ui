@@ -19,7 +19,11 @@
 <Menu
 	open={menuState.open}
 	onOpenChange={(open) => {
-		if (!open) menuState.root.onMenuClose();
+		if (open) {
+			if (!menuState.open) menuState.openMenu();
+		} else if (menuState.open) {
+			menuState.root.onMenuClose();
+		}
 	}}
 	dir={menuState.root.opts.dir.current}
 	_internal_variant="menubar"

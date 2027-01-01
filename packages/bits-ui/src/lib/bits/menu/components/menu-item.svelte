@@ -13,6 +13,7 @@
 		ref = $bindable(null),
 		id = createId(uid),
 		disabled = false,
+		textValue,
 		onSelect = noop,
 		closeOnSelect = true,
 		...restProps
@@ -21,6 +22,7 @@
 	const itemState = MenuItemState.create({
 		id: boxWith(() => id),
 		disabled: boxWith(() => disabled),
+		textValue: boxWith(() => textValue),
 		onSelect: boxWith(() => onSelect),
 		ref: boxWith(
 			() => ref,

@@ -24,9 +24,16 @@
 								{:else}
 									<div class="pb-4">
 										<h4
-											class="mb-1 ml-[9px] rounded-md px-2.5 py-2 pl-4 text-xs font-medium text-muted-foreground uppercase"
+											class="mb-1 ml-[9px] flex items-center rounded-md px-2.5 py-2 pl-4 text-xs font-medium text-muted-foreground uppercase"
 										>
 											{item.title}
+											{#if item.label}
+												<span
+													class="ml-2 rounded-[4px] bg-[#FCDAFE] px-1.5 py-0.5 text-[0.65rem] leading-none font-semibold tracking-normal text-[#2A266B] normal-case"
+												>
+													{item.label}
+												</span>
+											{/if}
 										</h4>
 										{#if item.items}
 											<SidebarNavItems items={item.items} />

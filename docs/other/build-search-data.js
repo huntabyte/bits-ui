@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import removeMd from "remove-markdown";
-import { componentDocs, docs, typeHelperDocs, utilityDocs } from "../.velite/index.js";
+import { agentDocs, componentDocs, docs, typeHelperDocs, utilityDocs } from "../.velite/index.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -40,6 +40,13 @@ export function buildDocsIndex() {
 		href: `/docs/type-helpers/${doc.slug}`,
 	}));
 
+	const agents = agentDocs.map((doc) => ({
+		title: doc.title,
+		content: cleanMd(doc.raw),
+		description: doc.description,
+		href: `/docs/agents/${doc.slug}`,
+	}));
+
 	const mainPages = docs.map((doc) => ({
 		title: doc.title,
 		content: cleanMd(doc.raw),
@@ -47,7 +54,7 @@ export function buildDocsIndex() {
 		href: `/docs${doc.slugFull}`,
 	}));
 
-	return [...components, ...utilities, ...typeHelpers, ...mainPages];
+	return [...agents, ...components, ...utilities, ...typeHelpers, ...mainPages];
 }
 
 const searchData = buildDocsIndex();

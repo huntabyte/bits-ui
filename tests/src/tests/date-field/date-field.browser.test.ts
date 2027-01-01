@@ -129,6 +129,14 @@ describe("date field", () => {
 		await expectExists(page.getByTestId("dayPeriod"));
 	});
 
+	it("should show the day period of a PM value in locales that don't write it as PM", async () => {
+		await setup({
+			locale: "en-AU",
+			value: new CalendarDateTime(2026, 3, 10, 14, 45),
+		});
+		await expect.element(page.getByTestId("dayPeriod")).toHaveTextContent("pm");
+	});
+
 	it("should focus first segment on label click", async () => {
 		const t = await setup();
 		await t.label.click();
@@ -446,6 +454,25 @@ describe("date field", () => {
 		await expect.element(t.value).toMatchTextContent("1980-01-20T00:30");
 	});
 
+	it("should only switch the dayPeriod segment to PM for the P key", async () => {
+		const t = await setup({
+			value: calendarDateTime,
+		});
+
+		const dayPeriod = page.getByTestId("dayPeriod");
+		await dayPeriod.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+
+		await userEvent.keyboard(kbd.ARROW_LEFT);
+		await expect.element(page.getByTestId("minute")).toHaveFocus();
+		await expect.element(dayPeriod).toMatchTextContent("AM");
+		await expect.element(t.value).toMatchTextContent("1980-01-20T00:30");
+	});
+
 	it("should go all the way through the segment with spamming 3", async () => {
 		const t = await setup({
 			value: zonedDateTime,
@@ -628,6 +655,49 @@ describe("date field", () => {
 		await getDayPeriod().click();
 		await userEvent.keyboard(kbd.ARROW_UP);
 		await expect.element(getHour()).toMatchTextContent(TIME_PLACEHOLDER);
+	});
+
+	it("should keep leap day when typing another leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("2028");
+		await t.month.click();
+
+		await expect.element(t.day).toMatchTextContent("29");
+		await expect.element(t.value).toMatchTextContent("2028-02-29");
+	});
+
+	it("should keep leap day when replacing the last digit of the year", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 2, 29, 12, 30) });
+
+		await t.year.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard("8");
+
+		await expect.element(t.day).toMatchTextContent("29");
+		await expect.element(t.value).toMatchTextContent("2028-02-29T12:30");
+	});
+
+	it("should clamp leap day when the completed year is not a leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("2025");
+
+		await expect.element(t.day).toMatchTextContent("28");
+		await expect.element(t.value).toMatchTextContent("2025-02-28");
+	});
+
+	it("should clamp leap day when leaving a partial non-leap year", async () => {
+		const t = await setup({ value: new CalendarDate(2024, 2, 29) });
+
+		await t.year.click();
+		await userEvent.keyboard("202");
+		await t.month.click();
+
+		await expect.element(t.day).toMatchTextContent("28");
+		await expect.element(t.value).toMatchTextContent("0202-02-28");
 	});
 
 	it("should handle backspacing the year segment appropriately", async () => {
@@ -921,6 +991,15 @@ describe("date field", () => {
 		await expect.element(hiddenInput).toHaveAttribute("aria-hidden", "true");
 	});
 
+	it("should disable the hidden input when the `disabled` prop is set to true", async () => {
+		const t = await setup({
+			name: "date-field",
+			disabled: true,
+		});
+		const hiddenInput = t.container.querySelector("input");
+		await expect.element(hiddenInput).toBeDisabled();
+	});
+
 	it("should not render a hidden input if the name prop isn't passed", async () => {
 		const t = await setup();
 		const hiddenInput = t.container.querySelector("input");
@@ -1156,6 +1235,35 @@ describe("date field", () => {
 		await expect.element(hour).toMatchTextContent("23");
 	});
 
+	it("should wrap the day arrows by the typed month while the year is empty", async () => {
+		const t = await setup({ locale: "en-US", placeholder: new CalendarDate(2026, 2, 1) });
+
+		await t.month.click();
+		await userEvent.keyboard("{0}{3}{2}{8}");
+		await t.day.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("29");
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("31");
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("01");
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(t.day).toMatchTextContent("31");
+	});
+
+	it("should not step the day arrows past the end of the typed month", async () => {
+		const t = await setup({ locale: "en-US", placeholder: new CalendarDate(2026, 12, 1) });
+
+		await t.month.click();
+		await userEvent.keyboard("{0}{4}{3}{0}");
+		await t.day.click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.day).toMatchTextContent("01");
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(t.day).toMatchTextContent("30");
+	});
+
 	it("should display and allow typing hours > 12 with sv-SE locale (24-hour format)", async () => {
 		if (navigator.userAgent.includes("WebKit")) {
 			expect(true);
@@ -1195,6 +1303,26 @@ describe("date field", () => {
 		await userEvent.keyboard(kbd.BACKSPACE);
 		await expect.element(t.day).toMatchTextContent("12");
 		await expect.element(t.month).toMatchTextContent("10");
+	});
+
+	it("should show and keep the seconds of a value set from outside after typing seconds", async () => {
+		const t = await setup({
+			value: new CalendarDateTime(2026, 3, 4, 13, 5, 10),
+			granularity: "second",
+		});
+		const { getHour, getSecond } = getTimeSegments(page.getByTestId);
+
+		await getSecond().click();
+		await userEvent.keyboard("45");
+		await expect.element(t.value).toMatchTextContent("2026-03-04T13:05:45");
+
+		await t.rerender({ value: new CalendarDateTime(2027, 6, 7, 8, 9, 20) });
+		await expect.element(t.value).toMatchTextContent("2027-06-07T08:09:20");
+		await expect.element(getSecond()).toHaveTextContent("20");
+
+		await getHour().click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.value).toMatchTextContent("2027-06-07T09:09:20");
 	});
 
 	describe("12-hour day period", () => {
@@ -1302,6 +1430,112 @@ describe("date field", () => {
 			await expect.element(t.hour).toMatchTextContent("01");
 			await expect.element(t.dayPeriod).toMatchTextContent("PM");
 			await expect.element(t.value).toMatchTextContent("2026-03-11T13:30");
+		});
+
+		async function setupEmpty() {
+			const t = await setup({ granularity: "minute" });
+			const { getHour, getMinute, getDayPeriod } = getTimeSegments(page.getByTestId);
+			await t.month.click();
+			await userEvent.keyboard("{0}{3}{1}{0}{2}{0}{2}{6}");
+			return { ...t, hour: getHour(), minute: getMinute(), dayPeriod: getDayPeriod() };
+		}
+
+		it("should keep a day period chosen before the minutes are typed", async () => {
+			const t = await setupEmpty();
+
+			await t.hour.click();
+			await userEvent.keyboard("{0}{2}");
+			await t.dayPeriod.click();
+			await userEvent.keyboard(kbd.p);
+			await expect.element(t.dayPeriod).toHaveTextContent("PM");
+			await t.minute.click();
+			await userEvent.keyboard("{4}{5}");
+
+			await expect.element(t.hour).toHaveTextContent("02");
+			await expect.element(t.dayPeriod).toHaveTextContent("PM");
+			await expect.element(t.value).toHaveTextContent("2026-03-10T14:45:00");
+
+			// a later edit must not fall back to the hour as it was before the day period changed
+			await t.minute.click();
+			await userEvent.keyboard("{1}{5}");
+			await expect.element(t.value).toHaveTextContent("2026-03-10T14:15:00");
+		});
+
+		it("should switch 12 between noon and midnight while the minutes are empty", async () => {
+			const t = await setupEmpty();
+
+			await t.hour.click();
+			await userEvent.keyboard("{1}{2}");
+			await t.dayPeriod.click();
+			await userEvent.keyboard(kbd.p);
+			await userEvent.keyboard(kbd.a);
+			await expect.element(t.hour).toHaveTextContent("12");
+			await userEvent.keyboard(kbd.p);
+			await expect.element(t.hour).toHaveTextContent("12");
+			await t.minute.click();
+			await userEvent.keyboard("{4}{5}");
+
+			await expect.element(t.value).toHaveTextContent("2026-03-10T12:45:00");
+		});
+	});
+
+	describe("android keyboard input", () => {
+		// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+		// character in `beforeinput`. Deletions and composition still edit the DOM even
+		// when `beforeinput` is cancelled, followed by an `input` event.
+		function androidInput(inputType: string, data: string | null, appliedText?: string) {
+			const el = document.activeElement as HTMLElement;
+			el.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", bubbles: true }));
+			const beforeInput = new InputEvent("beforeinput", {
+				inputType,
+				data,
+				bubbles: true,
+				cancelable: inputType !== "insertCompositionText",
+			});
+			el.dispatchEvent(beforeInput);
+			if (appliedText !== undefined) {
+				const text = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+				text!.nodeValue = appliedText;
+				el.dispatchEvent(new InputEvent("input", { inputType, data, bubbles: true }));
+			}
+			return beforeInput;
+		}
+
+		it("should enter a date typed with `beforeinput` events", async () => {
+			const t = await setup({ value: new CalendarDate(2024, 8, 2) });
+
+			await t.month.click();
+			for (const digit of "12252026") {
+				expect(androidInput("insertText", digit).defaultPrevented).toBe(true);
+			}
+
+			await expect.element(t.value).toMatchTextContent("2026-12-25");
+		});
+
+		it("should keep the segment text in sync when a deletion edits the DOM", async () => {
+			const t = await setup({ value: new CalendarDate(2024, 12, 25) });
+
+			await t.day.click();
+			androidInput("deleteContentBackward", null, "");
+			await expect.element(t.day).toHaveTextContent("2");
+
+			androidInput("deleteContentBackward", null, "");
+			await expect.element(t.day).toHaveTextContent("dd");
+
+			androidInput("deleteContentBackward", null, "d");
+			await expect.element(t.month).toHaveFocus();
+			await expect.element(t.day).toHaveTextContent("dd");
+		});
+
+		it("should set the day period from a composed letter", async () => {
+			const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+			const dayPeriod = page.getByTestId("dayPeriod");
+
+			await dayPeriod.click();
+			androidInput("insertCompositionText", "P", "PAM");
+
+			await expect.element(dayPeriod).toHaveTextContent("PM");
+			await expect.element(t.value).toMatchTextContent("2024-08-02T21:30");
 		});
 	});
 });

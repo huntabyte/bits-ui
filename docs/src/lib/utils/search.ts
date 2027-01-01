@@ -77,6 +77,7 @@ function highlightMatches(text: string, query: string): string {
 }
 
 function categorizeResult(href: string): string {
+	if (href.includes("/agents/")) return "Agents";
 	if (href.includes("/components/")) return "Components";
 	if (href.includes("/utilities/")) return "Utilities";
 	if (href.includes("/type-helpers/")) return "Type Helpers";

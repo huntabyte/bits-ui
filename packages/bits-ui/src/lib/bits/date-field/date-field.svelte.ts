@@ -10,7 +10,7 @@ import {
 	type WritableBoxedValues,
 	simpleBox,
 } from "svelte-toolbelt";
-import { onMount, untrack } from "svelte";
+import { flushSync, onMount, untrack } from "svelte";
 import { Context, watch } from "runed";
 import type { DateRangeFieldRootState } from "../date-range-field/date-range-field.svelte.js";
 import type {
@@ -52,6 +52,7 @@ import {
 	getDaySegmentMaxValue,
 	getDefaultHourCycle,
 	getTypedHourFrom24HourValue,
+	setDayPeriodOfHour,
 	getValueFromSegments,
 	inferGranularity,
 	initSegmentStates,
@@ -217,6 +218,8 @@ export class DateFieldRootState {
 	#segmentClearedValue = false;
 	dayPeriodNode = $state<HTMLElement | null>(null);
 	hourInputDayPeriodHint: DateAndTimeSegmentObj["dayPeriod"] = null;
+	#segmentBeforeInput: { node: HTMLElement; children: [ChildNode, string | null][] } | null =
+		null;
 	rangeRoot: DateRangeFieldRootState | undefined = undefined;
 	name = $state("");
 	domContext: DOMContext = new DOMContext(() => null);
@@ -319,7 +322,7 @@ export class DateFieldRootState {
 					this.#segmentClearedValue = false;
 					return;
 				}
-				this.segmentValues = initializeSegmentValues(this.inferredGranularity);
+				this.resetSegmentValues();
 			}
 		});
 
@@ -338,6 +341,10 @@ export class DateFieldRootState {
 
 	setName(name: string) {
 		this.name = name;
+	}
+
+	resetSegmentValues() {
+		this.segmentValues = initializeSegmentValues(this.inferredGranularity);
 	}
 
 	/**
@@ -392,6 +399,7 @@ export class DateFieldRootState {
 		this.states.year.updating = null;
 		this.states.hour.updating = null;
 		this.states.minute.updating = null;
+		this.states.second.updating = null;
 		this.states.dayPeriod.updating = null;
 	}
 
@@ -561,9 +569,38 @@ export class DateFieldRootState {
 			caretColor: "transparent",
 		},
 		onbeforeinput: (e: InputEvent) => {
-			if (!e.data || e.data.length <= 1) {
-				e.preventDefault();
+			e.preventDefault();
+			const node = e.currentTarget as HTMLElement;
+			// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+			// typed text here, so we replay it as keydowns for the segment to handle.
+			const keys =
+				e.inputType === "deleteContentBackward"
+					? [kbd.BACKSPACE]
+					: Array.from(e.data ?? "");
+			for (const key of keys) {
+				if (!this.domContext.isActiveElement(node)) break;
+				node.dispatchEvent(
+					new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+				);
 			}
+			flushSync();
+			this.#segmentBeforeInput = {
+				node,
+				children: Array.from(node.childNodes, (child) => [child, child.nodeValue]),
+			};
+		},
+		oninput: (e: Event) => {
+			// some edits (composition, Android deletions) can't be cancelled, so we put back
+			// the segment's content as it was after the replayed keydown
+			const prev = this.#segmentBeforeInput;
+			this.#segmentBeforeInput = null;
+			if (!prev || prev.node !== e.currentTarget) return;
+			prev.node.replaceChildren(
+				...prev.children.map(([child, value]) => {
+					child.nodeValue = value;
+					return child;
+				})
+			);
 		},
 	};
 
@@ -607,18 +644,10 @@ export class DateFieldRootState {
 			} else if (part === "dayPeriod") {
 				const next = castCb(pVal) as DateAndTimeSegmentObj["dayPeriod"];
 				this.states.dayPeriod.updating = next;
-				const date = this.value.current;
-				if (date && "hour" in date) {
-					const trueHour = date.hour;
-					if (next === "AM") {
-						if (trueHour >= 12) {
-							prev.hour = `${trueHour - 12}`;
-						}
-					} else if (next === "PM") {
-						if (trueHour < 12) {
-							prev.hour = `${trueHour + 12}`;
-						}
-					}
+				// move the hour with the day period even while other segments are still empty
+				if (prev.hour !== null && next !== null) {
+					prev.hour = setDayPeriodOfHour(prev.hour, next);
+					this.states.hour.updating = prev.hour;
 				}
 				newSegmentValues = { ...prev, [part]: next };
 			} else if (part === "hour") {
@@ -830,6 +859,7 @@ export class DateFieldHiddenInputState {
 			name: this.root.name,
 			value: this.isoValue,
 			required: this.root.required.current,
+			disabled: this.root.disabled.current,
 		};
 	});
 }
@@ -925,7 +955,7 @@ abstract class BaseNumericSegmentState {
 		)
 			return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -953,6 +983,13 @@ abstract class BaseNumericSegmentState {
 		}
 	}
 
+	// the day has to wrap at the end of the typed month, not the placeholder month
+	#getDateRef(placeholder: DateValue): DateValue {
+		return isDateSegmentPart(this.part)
+			? getDateRefForPart(this.part, placeholder, this.root.segmentValues)
+			: placeholder;
+	}
+
 	#handleArrowUp(placeholder: DateValue) {
 		const stateKey = this.part as keyof typeof this.root.states;
 		if (stateKey in this.root.states) {
@@ -966,7 +1003,7 @@ abstract class BaseNumericSegmentState {
 				this.announcer.announce(this.#getAnnouncement(next as number));
 				return this.#formatValue(next as number);
 			}
-			const current = placeholder.set({
+			const current = this.#getDateRef(placeholder).set({
 				[this.part]: Number.parseInt(prev),
 			});
 			// @ts-expect-error this is a part
@@ -989,7 +1026,7 @@ abstract class BaseNumericSegmentState {
 				this.announcer.announce(this.#getAnnouncement(next as number));
 				return this.#formatValue(next as number);
 			}
-			const current = placeholder.set({
+			const current = this.#getDateRef(placeholder).set({
 				[this.part]: Number.parseInt(prev),
 			});
 			// @ts-expect-error this is a part
@@ -1207,7 +1244,7 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -1300,6 +1337,9 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 
 		if (moveToNext) {
 			moveToNextSegment(e, this.root.getFieldNode());
+		} else if (this.root.states.year.updating && this.root.value.current) {
+			// A partial year can clamp February 29 before the last digit is typed.
+			this.root.states.day.updating = this.root.segmentValues.day;
 		}
 	}
 
@@ -1321,6 +1361,9 @@ class DateFieldYearSegmentState extends BaseNumericSegmentState {
 				return null;
 			}
 			const next = str.slice(0, -1);
+			if (this.root.value.current) {
+				this.root.states.day.updating = this.root.segmentValues.day;
+			}
 			this.announcer.announce(Number.parseInt(next));
 			return next;
 		});
@@ -1413,7 +1456,7 @@ export class DateFieldDayPeriodSegmentState {
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableDayPeriodKey(e.key)) return;
 
 		if (isArrowUp(e.key) || isArrowDown(e.key)) {
@@ -1439,7 +1482,7 @@ export class DateFieldDayPeriodSegmentState {
 			});
 		}
 
-		if (e.key === kbd.A || e.key === kbd.P || kbd.a || kbd.p) {
+		if (e.key === kbd.A || e.key === kbd.P || e.key === kbd.a || e.key === kbd.p) {
 			this.root.updateSegment("dayPeriod", () => {
 				const next = e.key === kbd.A || e.key === kbd.a ? "AM" : "PM";
 				this.#announcer.announce(next);
@@ -1525,7 +1568,7 @@ export class DateFieldTimeZoneSegmentState {
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (this.root.disabled.current) return;
 		if (isSegmentNavigationKey(e.key)) {
 			handleSegmentNavigation(e, this.root.getFieldNode());
