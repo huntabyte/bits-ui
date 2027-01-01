@@ -598,7 +598,7 @@ describe("combobox - single", () => {
 			.dispatchEvent(
 				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
 			);
-		await expect.element(t.valueBinding).toHaveTextContent("1");
+		await expect.element(t.valueBinding).toMatchTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
 
