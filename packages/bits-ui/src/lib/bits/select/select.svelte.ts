@@ -37,7 +37,6 @@ import { noop } from "#lib/internal/noop.js";
 import {
 	isDisabledElement,
 	isElementOrSVGElement,
-	isIOS,
 	isPresslessClick,
 } from "#lib/internal/is.js";
 import { createBitsAttrs } from "#lib/internal/attrs.js";
