@@ -44,7 +44,6 @@ export class AvatarRootState {
 	}
 
 	loadImage(src: string, crossorigin?: CrossOrigin, referrerPolicy?: ReferrerPolicy) {
-		if (this.opts.loadingStatus.current === "loaded") return;
 		let imageTimerId: number;
 		const image = new Image();
 
@@ -105,6 +104,7 @@ export class AvatarImageState {
 		this.root = root;
 		this.attachment = attachRef(this.opts.ref);
 
+		let hasCheckedImage = false;
 		watch.pre(
 			[() => this.opts.src.current, () => this.opts.crossOrigin.current],
 			([src, crossOrigin]) => {
@@ -112,6 +112,9 @@ export class AvatarImageState {
 					this.root.opts.loadingStatus.current = "error";
 					return;
 				}
+				// Respect an explicit opt-out, but do not reuse a previous src's status.
+				if (!hasCheckedImage && this.root.opts.loadingStatus.current === "loaded") return;
+				hasCheckedImage = true;
 				// Returned so the watch runs it on re-run and on destroy. Without this
 				// the cleanup `loadImage` builds was constructed and then dropped, so
 				// a `src` change left the previous image's handlers attached.

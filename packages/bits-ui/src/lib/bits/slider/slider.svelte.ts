@@ -38,6 +38,7 @@ import type {
 } from "#lib/internal/types.js";
 import type { Direction, Orientation, SliderThumbPositioning } from "#lib/shared/index.js";
 import { linearScale } from "#lib/internal/math.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 import type { SliderLabelPosition, SliderRootSnippetProps } from "./types.js";
 
 const sliderAttrs = createBitsAttrs({
@@ -197,7 +198,10 @@ class SliderSingleRootState extends SliderBaseRootState {
 		onMountEffect(() => {
 			return executeCallbacks(
 				on(this.domContext.getDocument(), "pointerdown", this.handlePointerDown),
-				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp),
+				// capture: an element that stops `pointerup` must not leave the drag active
+				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp, {
+					capture: true,
+				}),
 				on(this.domContext.getDocument(), "pointermove", this.handlePointerMove),
 				on(this.domContext.getDocument(), "pointerleave", this.handlePointerUp)
 			);
@@ -226,6 +230,53 @@ class SliderSingleRootState extends SliderBaseRootState {
 				}
 			}
 		);
+
+		registerBitAgent(this, {
+			component: "slider",
+			getElements: () => [this.opts.ref.current, ...this.getAllThumbs()],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				value: this.opts.value.current,
+				min: this.opts.min.current,
+				max: this.opts.max.current,
+				step: this.opts.step.current,
+			}),
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					const num = Number(val);
+					if (Number.isNaN(num)) {
+						throw new Error(`Expected a number for slider, got "${String(val)}".`);
+					}
+					const clamped = Math.max(
+						this.opts.min.current,
+						Math.min(this.opts.max.current, num)
+					);
+					this.updateValue(clamped);
+					this.opts.onValueCommit.current(this.opts.value.current);
+				},
+				increment: () => {
+					if (this.opts.disabled.current) return;
+					const next = getAdjacentStepValue(
+						this.opts.value.current,
+						this.normalizedSteps,
+						"next"
+					);
+					this.updateValue(next);
+					this.opts.onValueCommit.current(this.opts.value.current);
+				},
+				decrement: () => {
+					if (this.opts.disabled.current) return;
+					const next = getAdjacentStepValue(
+						this.opts.value.current,
+						this.normalizedSteps,
+						"prev"
+					);
+					this.updateValue(next);
+					this.opts.onValueCommit.current(this.opts.value.current);
+				},
+			},
+		});
 	}
 
 	isTickValueSelected = (tickValue: number) => {
@@ -419,7 +470,10 @@ class SliderMultiRootState extends SliderBaseRootState {
 		onMountEffect(() => {
 			return executeCallbacks(
 				on(this.domContext.getDocument(), "pointerdown", this.handlePointerDown),
-				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp),
+				// capture: an element that stops `pointerup` must not leave the drag active
+				on(this.domContext.getDocument(), "pointerup", this.handlePointerUp, {
+					capture: true,
+				}),
 				on(this.domContext.getDocument(), "pointermove", this.handlePointerMove),
 				on(this.domContext.getDocument(), "pointerleave", this.handlePointerUp)
 			);
@@ -448,6 +502,48 @@ class SliderMultiRootState extends SliderBaseRootState {
 				}
 			}
 		);
+
+		registerBitAgent(this, {
+			component: "slider",
+			getElements: () => [this.opts.ref.current, ...this.getAllThumbs()],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({
+				value: [...this.opts.value.current],
+				min: this.opts.min.current,
+				max: this.opts.max.current,
+				step: this.opts.step.current,
+				multiple: true,
+			}),
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current) return;
+					if (!Array.isArray(val)) {
+						throw new Error("Expected an array of numbers for multi-thumb slider.");
+					}
+					const expectedLength = this.opts.value.current.length;
+					if (expectedLength > 0 && val.length !== expectedLength) {
+						throw new Error(
+							`Expected ${expectedLength} values for slider, got ${val.length}.`
+						);
+					}
+					const nums = val.map((v) => {
+						const n = Number(v);
+						if (Number.isNaN(n)) {
+							throw new Error(`Expected number in slider array, got "${String(v)}".`);
+						}
+						const clamped = Math.max(
+							this.opts.min.current,
+							Math.min(this.opts.max.current, n)
+						);
+						return snapValueToCustomSteps(clamped, this.normalizedSteps);
+					});
+					this.opts.value.current = this.opts.autoSort.current
+						? [...nums].sort((a, b) => a - b)
+						: nums;
+					this.opts.onValueCommit.current([...this.opts.value.current]);
+				},
+			},
+		});
 	}
 
 	isTickValueSelected = (tickValue: number) => {
@@ -602,30 +698,27 @@ class SliderMultiRootState extends SliderBaseRootState {
 
 		if (!isValidIndex(idx, newValue)) return;
 
-		const direction = newValue[idx]! > thumbValue ? -1 : +1;
-
-		const swap = () => {
-			const diffIndex = idx + direction;
-			newValue[idx] = newValue[diffIndex]!;
-			newValue[diffIndex] = thumbValue;
-			const thumbs = this.getAllThumbs();
-			if (!thumbs.length) return;
-			thumbs[diffIndex]?.focus();
-			this.activeThumb = { node: thumbs[diffIndex]!, idx: diffIndex };
-		};
-
-		if (
-			this.opts.autoSort.current &&
-			((direction === -1 && thumbValue < newValue[idx - 1]!) ||
-				(direction === 1 && thumbValue > newValue[idx + 1]!))
-		) {
-			swap();
-			this.opts.value.current = newValue;
-			return;
+		let newIdx = idx;
+		if (this.opts.autoSort.current) {
+			// move the thumb past every value it crossed, one move can cross several
+			while (thumbValue < newValue[newIdx - 1]!) {
+				newValue[newIdx] = newValue[newIdx - 1]!;
+				newIdx--;
+			}
+			while (thumbValue > newValue[newIdx + 1]!) {
+				newValue[newIdx] = newValue[newIdx + 1]!;
+				newIdx++;
+			}
 		}
+		newValue[newIdx] = snapValueToCustomSteps(thumbValue, this.normalizedSteps);
 
-		const steps = this.normalizedSteps;
-		newValue[idx] = snapValueToCustomSteps(thumbValue, steps);
+		if (newIdx !== idx) {
+			const node = this.getAllThumbs()[newIdx];
+			if (node) {
+				node.focus();
+				this.activeThumb = { node, idx: newIdx };
+			}
+		}
 
 		this.opts.value.current = newValue;
 	};

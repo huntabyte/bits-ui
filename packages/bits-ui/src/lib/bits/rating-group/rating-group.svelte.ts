@@ -6,6 +6,7 @@ import {
 } from "svelte-toolbelt";
 import { Context } from "runed";
 import type {
+	BitsFocusEvent,
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	BitsPointerEvent,
@@ -19,6 +20,7 @@ import type {
 } from "./types.js";
 import type { Orientation } from "#lib/shared/index.js";
 import { kbd } from "#lib/internal/kbd.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 const ratingGroupAttrs = createBitsAttrs({
 	component: "rating-group",
@@ -96,6 +98,35 @@ export class RatingGroupRootState {
 		this.onkeydown = this.onkeydown.bind(this);
 		this.onpointerleave = this.onpointerleave.bind(this);
 		this.domContext = new DOMContext(this.opts.ref);
+
+		registerBitAgent(this, {
+			component: "rating-group",
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current || this.opts.readonly.current,
+			getState: () => ({
+				value: this.opts.value.current,
+				min: this.opts.min.current,
+				max: this.opts.max.current,
+				...(this.opts.allowHalf.current ? { step: 0.5 } : { step: 1 }),
+			}),
+			actions: {
+				setValue: (val: unknown) => {
+					if (this.opts.disabled.current || this.opts.readonly.current) return;
+					const num = Number(val);
+					if (Number.isNaN(num)) {
+						throw new Error(`Expected a number for rating, got "${String(val)}".`);
+					}
+					const snapped = this.opts.allowHalf.current
+						? Math.round(num * 2) / 2
+						: Math.round(num);
+					this.setValue(snapped);
+				},
+				clear: () => {
+					if (this.opts.disabled.current || this.opts.readonly.current) return;
+					this.setValue(this.opts.min.current);
+				},
+			},
+		});
 	}
 
 	isActive(itemIndex: number): boolean {
@@ -195,6 +226,8 @@ export class RatingGroupRootState {
 
 	onkeydown(e: BitsKeyboardEvent): void {
 		if (this.opts.disabled.current || this.opts.readonly.current) return;
+		// leave browser and OS shortcuts alone, e.g. `Ctrl+1` or `Alt+ArrowLeft`
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		if (this.handlers[e.key]) {
 			e.preventDefault();
@@ -417,13 +450,26 @@ export class RatingGroupHiddenInputState {
 		() =>
 			({
 				name: this.root.opts.name.current,
-				value: this.root.opts.value.current,
+				// `required` only rejects an empty value, and `0` is not empty.
+				// When readonly, the user can't choose a rating, so don't block the form.
+				value:
+					this.root.opts.required.current &&
+					!this.root.opts.readonly.current &&
+					!this.root.hasValue
+						? ""
+						: this.root.opts.value.current,
 				required: this.root.opts.required.current,
 				disabled: this.root.opts.disabled.current,
+				onfocus: this.onfocus,
 			}) as const
 	);
 
 	constructor(root: RatingGroupRootState) {
 		this.root = root;
+		this.onfocus = this.onfocus.bind(this);
+	}
+
+	onfocus(_: BitsFocusEvent) {
+		this.root.opts.ref.current?.focus();
 	}
 }

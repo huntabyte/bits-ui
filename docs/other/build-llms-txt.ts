@@ -153,6 +153,7 @@ async function generateRootLLMsTxt(fileNames: string[]) {
 
 	const sections: Record<string, string[]> = {
 		General: [],
+		Agents: [],
 		Components: [],
 		Utilities: [],
 		"Type Helpers": [],
@@ -167,6 +168,8 @@ async function generateRootLLMsTxt(fileNames: string[]) {
 
 		if (dirPath === ".") {
 			sections["General"].push(`${baseName}|${relativePath}`);
+		} else if (dirPath.startsWith("agents")) {
+			sections["Agents"].push(`${baseName}|${relativePath}`);
 		} else if (dirPath.startsWith("components")) {
 			sections["Components"].push(`${baseName}|${relativePath}`);
 		} else if (dirPath.startsWith("utilities")) {
@@ -205,6 +208,7 @@ async function main() {
 		const contentByCategory: Record<string, string[]> = {
 			Introduction: [],
 			"Other Main content": [],
+			Agents: [],
 			Components: [],
 			Utilities: [],
 			"Type Helpers": [],
@@ -234,6 +238,8 @@ async function main() {
 			} else if (dirPath === ".") {
 				if (baseName === "migration-guide") continue;
 				contentByCategory["Other Main content"].push(contentWithSeparator);
+			} else if (dirPath.startsWith("agents")) {
+				contentByCategory["Agents"].push(contentWithSeparator);
 			} else if (dirPath.startsWith("components")) {
 				contentByCategory["Components"].push(contentWithSeparator);
 			} else if (dirPath.startsWith("utilities")) {
@@ -247,6 +253,7 @@ async function main() {
 		const order = [
 			"Introduction",
 			"Other Main content",
+			"Agents",
 			"Components",
 			"Utilities",
 			"Type Helpers",

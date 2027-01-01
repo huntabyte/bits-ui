@@ -1,4 +1,4 @@
-import { docs, policyDocs, typeHelperDocs, utilityDocs } from "#content/index.js";
+import { agentDocs, docs, policyDocs, typeHelperDocs, utilityDocs } from "#content/index.js";
 import { getDoc } from "#lib/utils/docs.js";
 import type { EntryGenerator } from "./$types.js";
 
@@ -6,6 +6,9 @@ export const prerender = true;
 
 export const entries: EntryGenerator = async () => {
 	return [
+		...agentDocs.map((doc) => ({
+			slug: `agents/${doc.slug}`,
+		})),
 		...utilityDocs.map((doc) => ({
 			slug: `utilities/${doc.slug}`,
 		})),

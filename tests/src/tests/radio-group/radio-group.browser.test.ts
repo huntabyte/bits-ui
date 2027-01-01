@@ -29,6 +29,16 @@ async function setup(props: Partial<RadioGroupTestProps> = {}, items: Item[] = T
 	return { input };
 }
 
+function withDisabled(...values: string[]): Item[] {
+	return TEST_ITEMS.map((item) => ({ ...item, disabled: values.includes(item.value) }));
+}
+
+function getTabIndexes() {
+	return Array.from(document.querySelectorAll("[data-radio-group-item]"), (el) =>
+		el.getAttribute("tabindex")
+	);
+}
+
 function getRandomItemIndex(length = TEST_ITEMS.length) {
 	return Math.floor(Math.random() * length);
 }
@@ -436,6 +446,45 @@ describe("Focus Management", () => {
 
 		const item1 = page.getByTestId(`${TEST_ITEMS[1]?.value}-item`);
 		await expect.element(item1).toHaveFocus();
+	});
+
+	it("should focus the first enabled item without changing the value when the checked item is disabled", async () => {
+		await setup({ value: "b" }, withDisabled("b"));
+
+		await userEvent.keyboard(kbd.TAB);
+		await expect.element(page.getByTestId("a-item")).toHaveFocus();
+		await expect.element(page.getByTestId("binding")).toMatchTextContent("b");
+		expect(getTabIndexes()).toEqual(["0", "-1", "-1", "-1"]);
+	});
+
+	it("should move the tab stop when the checked item becomes disabled and return it once enabled", async () => {
+		const t = await render(RadioGroupTest, { value: "b", items: TEST_ITEMS });
+		await expect.poll(getTabIndexes).toEqual(["-1", "0", "-1", "-1"]);
+
+		await t.rerender({ items: withDisabled("a", "b") });
+		await expect.poll(getTabIndexes).toEqual(["-1", "-1", "0", "-1"]);
+		await userEvent.keyboard(kbd.TAB);
+		await expect.element(page.getByTestId("c-item")).toHaveFocus();
+		await expect.element(page.getByTestId("binding")).toMatchTextContent("b");
+
+		await t.rerender({ items: TEST_ITEMS });
+		await expect.poll(getTabIndexes).toEqual(["-1", "0", "-1", "-1"]);
+	});
+
+	it("should keep a single tab stop when the fallback item is removed", async () => {
+		const t = await render(RadioGroupTest, { value: "b", items: withDisabled("b") });
+		await expect.poll(getTabIndexes).toEqual(["0", "-1", "-1", "-1"]);
+
+		await t.rerender({ items: withDisabled("b").slice(1) });
+		await expect.poll(getTabIndexes).toEqual(["-1", "0", "-1"]);
+	});
+
+	it("should focus the first enabled item when the hidden input is focused and the checked item is disabled", async () => {
+		const { input } = await setup({ name: "radio-group", value: "b" }, withDisabled("b"));
+
+		input.focus();
+		await expect.element(page.getByTestId("a-item")).toHaveFocus();
+		expect(input.value).toBe("b");
 	});
 });
 

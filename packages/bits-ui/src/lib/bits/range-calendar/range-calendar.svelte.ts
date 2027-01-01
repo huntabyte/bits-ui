@@ -14,6 +14,7 @@ import {
 } from "svelte-toolbelt";
 import { Context, watch } from "runed";
 import { CalendarRootContext } from "../calendar/calendar.svelte.js";
+import type { DateRangeFieldRootState } from "../date-range-field/date-range-field.svelte.js";
 import type { DateRange, Month } from "#lib/shared/index.js";
 import type {
 	BitsFocusEvent,
@@ -95,6 +96,11 @@ interface RangeCalendarRootStateOpts
 			yearFormat: Intl.DateTimeFormatOptions["year"] | ((year: number) => string);
 		}> {
 	defaultPlaceholder: DateValue;
+	/**
+	 * The field that shares its value with this calendar inside a `DateRangePicker`. It reports
+	 * the clear when one of its segments is cleared.
+	 */
+	field?: DateRangeFieldRootState;
 }
 
 export class RangeCalendarRootState {
@@ -309,13 +315,15 @@ export class RangeCalendarRootState {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				if (value.start && value.end) {
+				if (value?.start && value.end) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = value.end;
-				} else if (value.start) {
+				} else if (value?.start) {
 					this.opts.startValue.current = value.start;
 					this.opts.endValue.current = undefined;
-				} else if (value.start === undefined && value.end === undefined) {
+				} else if (value?.start === undefined && value?.end === undefined) {
+					// the field resets its own segments, and keeps the filled ones after a clear
+					if (this.opts.field) return;
 					this.opts.startValue.current = undefined;
 					this.opts.endValue.current = undefined;
 				}
@@ -328,7 +336,7 @@ export class RangeCalendarRootState {
 		watch(
 			() => this.opts.value.current,
 			(value) => {
-				const startValue = value.start;
+				const startValue = value?.start;
 				if (startValue && this.opts.placeholder.current !== startValue) {
 					this.opts.placeholder.current = startValue;
 				}
@@ -368,7 +376,7 @@ export class RangeCalendarRootState {
 
 				if (startValue && endValue) {
 					this.#updateValue((prev) => {
-						if (prev.start === startValue && prev.end === endValue) {
+						if (prev?.start === startValue && prev.end === endValue) {
 							return prev;
 						}
 						if (isBefore(endValue, startValue)) {
@@ -395,6 +403,7 @@ export class RangeCalendarRootState {
 						}
 					});
 				} else if (
+					!this.opts.field &&
 					this.opts.value.current &&
 					this.opts.value.current.start &&
 					this.opts.value.current.end
@@ -507,11 +516,12 @@ export class RangeCalendarRootState {
 		const orderedStart = isBefore(end, start) ? end : start;
 		const orderedEnd = isBefore(end, start) ? start : end;
 
-		const startDate = orderedStart.toDate(getLocalTimeZone());
-		const endDate = orderedEnd.toDate(getLocalTimeZone());
+		// count calendar days: a local day can have 23 or 25 hours, and the times can differ
+		const startDate = toCalendarDate(orderedStart).toDate("UTC");
+		const endDate = toCalendarDate(orderedEnd).toDate("UTC");
 
 		const timeDifference = endDate.getTime() - startDate.getTime();
-		const daysDifference = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
+		const daysDifference = timeDifference / (1000 * 60 * 60 * 24);
 		const daysInRange = daysDifference + 1; // +1 to include both start and end days
 
 		if (this.opts.minDays.current && daysInRange < this.opts.minDays.current) return false;
@@ -561,7 +571,13 @@ export class RangeCalendarRootState {
 	}
 
 	handleCellClick(e: Event, date: DateValue) {
-		if (this.isDateDisabled(date) || this.isDateUnavailable(date)) return;
+		if (
+			this.opts.readonly.current ||
+			this.isDateDisabled(date) ||
+			this.isDateUnavailable(date)
+		) {
+			return;
+		}
 		const prevLastPressedDate = this.lastPressedDateValue;
 		this.lastPressedDateValue = date;
 

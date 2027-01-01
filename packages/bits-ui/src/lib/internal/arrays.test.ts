@@ -64,6 +64,17 @@ describe("arraysAreEqual", () => {
 	it("should handle NaN values", () => {
 		expect(arraysAreEqual([Number.NaN], [Number.NaN])).toBe(true);
 	});
+
+	it("should handle null values", () => {
+		expect(arraysAreEqual([null], [null])).toBe(true);
+		expect(arraysAreEqual([{ foo: null }], [{ foo: null }])).toBe(true);
+		expect(arraysAreEqual([null], [undefined])).toBe(false);
+	});
+
+	it("should not treat different non-plain objects as equal", () => {
+		expect(arraysAreEqual([new Date(0)], [new Date(1000)])).toBe(false);
+		expect(arraysAreEqual([new Map([["a", 1]])], [new Map([["b", 2]])])).toBe(false);
+	});
 });
 
 describe("chunk", () => {

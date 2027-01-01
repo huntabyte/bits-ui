@@ -29,6 +29,11 @@ export default defineConfig({
 				slug: d.path,
 			})),
 		},
+		agentDocs: {
+			name: "AgentDoc",
+			pattern: "./agents/**/*.md",
+			schema: sharedSchema,
+		},
 		componentDocs: {
 			name: "ComponentDoc",
 			pattern: "./components/**/*.md",

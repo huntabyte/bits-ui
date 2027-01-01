@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ButtonRootProps } from "../types.js";
+	import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 	let {
 		href,
@@ -9,6 +10,20 @@
 		ref = $bindable(null),
 		...restProps
 	}: ButtonRootProps = $props();
+
+	const agentOwner = {};
+	registerBitAgent(agentOwner, {
+		component: () => (href ? "link" : "button"),
+		getElements: () => [ref],
+		isDisabled: () => Boolean(disabled),
+		getState: () => (href ? { href } : {}),
+		actions: {
+			press: () => {
+				if (disabled) return;
+				ref?.click();
+			},
+		},
+	});
 </script>
 
 <svelte:element

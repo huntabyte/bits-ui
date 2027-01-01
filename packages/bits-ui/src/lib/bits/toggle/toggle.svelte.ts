@@ -6,6 +6,7 @@ import {
 	boolToTrueOrUndef,
 } from "#lib/internal/attrs.js";
 import type { BitsMouseEvent, RefAttachment, WithRefOpts } from "#lib/internal/types.js";
+import { registerBitAgent } from "#lib/internal/agent-hook.js";
 
 export const toggleAttrs = createBitsAttrs({
 	component: "toggle",
@@ -33,6 +34,23 @@ export class ToggleRootState {
 		this.opts = opts;
 		this.attachment = attachRef(this.opts.ref);
 		this.onclick = this.onclick.bind(this);
+
+		registerBitAgent(this, {
+			component: "toggle",
+			getElements: () => [this.opts.ref.current],
+			isDisabled: () => this.opts.disabled.current,
+			getState: () => ({ pressed: this.opts.pressed.current }),
+			actions: {
+				setPressed: (pressed: unknown) => {
+					if (this.opts.disabled.current) return;
+					this.opts.pressed.current = Boolean(pressed);
+				},
+				toggle: () => {
+					if (this.opts.disabled.current) return;
+					this.opts.pressed.current = !this.opts.pressed.current;
+				},
+			},
+		});
 	}
 
 	onclick(_: BitsMouseEvent) {

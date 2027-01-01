@@ -277,6 +277,25 @@ describe("Keyboard Navigation", () => {
 		await expect.element(valueDisplay).toMatchTextContent("0");
 	});
 
+	it.each([
+		["Ctrl+1", { key: "1", ctrlKey: true }],
+		["Cmd+1", { key: "1", metaKey: true }],
+		["Ctrl+0", { key: "0", ctrlKey: true }],
+		["Alt+ArrowLeft", { key: "ArrowLeft", altKey: true }],
+		["Cmd+ArrowRight", { key: "ArrowRight", metaKey: true }],
+		["Ctrl+.", { key: ".", ctrlKey: true }],
+	])("should leave the %s shortcut to the browser", async (_, init) => {
+		const t = await setup({ value: 3, allowHalf: true });
+		const root = t.root.element() as HTMLElement;
+		root.focus();
+
+		const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
+		root.dispatchEvent(event);
+
+		expect(event.defaultPrevented).toBe(false);
+		await expect.element(page.getByTestId("value-display")).toMatchTextContent("3");
+	});
+
 	it("should not respond to keyboard when disabled", async () => {
 		const t = await setup({ value: 2, disabled: true });
 		const valueDisplay = page.getByTestId("value-display");
@@ -342,6 +361,30 @@ describe("Input Behavior", () => {
 	it("should make the input required if the rating group is required", async () => {
 		const t = await setup({ required: true, name: "rating" });
 		await expect.element(t.input).toHaveAttribute("required");
+	});
+
+	it("should not satisfy `required` until a rating is chosen", async () => {
+		const t = await setup({ required: true, name: "rating" });
+		await expect.element(t.input).toBeInvalid();
+
+		await page.getByTestId("item-2").click();
+		await expect.element(t.input).toHaveValue("3");
+		await expect.element(t.input).toBeValid();
+
+		await userEvent.keyboard(kbd.HOME);
+		await expect.element(t.input).toBeInvalid();
+	});
+
+	it("should not block submission when `required` and `readonly` without a rating", async () => {
+		const t = await setup({ required: true, readonly: true, name: "rating" });
+		await expect.element(t.input).toHaveValue("0");
+		await expect.element(t.input).toBeValid();
+	});
+
+	it("should focus the rating group when the required input is invalid", async () => {
+		const t = await setup({ required: true, name: "rating" });
+		t.input.reportValidity();
+		await expect.element(t.root).toHaveFocus();
 	});
 
 	it("should make the input disabled if the rating group is disabled", async () => {
