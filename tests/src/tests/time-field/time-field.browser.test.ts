@@ -380,6 +380,24 @@ it("should preserve the AM day period when typing the hour in 12h mode", async (
 	await expect.element(t.value).toMatchTextContent("2026-03-11T01:00");
 });
 
+it.each(["en-AU", "ko"])(
+	"should keep the PM day period in a locale that doesn't write it as PM - %s",
+	async (locale) => {
+		const t = await setup({ locale, value: new Time(15, 0) });
+
+		await expect.element(t.getDayPeriod()).toMatchTextContent("PM");
+
+		await t.getHour().click();
+		await userEvent.keyboard("{4}");
+		await expect.element(t.value).toMatchTextContent("16:00:00");
+
+		await t.getDayPeriod().click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.getDayPeriod()).toMatchTextContent("AM");
+		await expect.element(t.value).toMatchTextContent("04:00:00");
+	}
+);
+
 it("should keep 24 hour semantics when typing the hour with hourCycle 24", async () => {
 	const t = await setup({
 		value: new CalendarDateTime(2026, 3, 11, 14, 0, 0, 0),

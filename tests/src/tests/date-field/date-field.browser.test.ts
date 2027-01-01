@@ -1351,6 +1351,22 @@ describe("date field", () => {
 			await expect.element(t.value).toMatchTextContent("2026-03-11T21:30");
 		});
 
+		it.each(["en-AU", "ko"])(
+			"should keep PM in a locale that doesn't write it as PM - %s",
+			async (locale) => {
+				const t = await setup({ locale, value: at(15) });
+				const { getHour, getDayPeriod } = getTimeSegments(page.getByTestId);
+
+				await getHour().click();
+				await userEvent.keyboard("{4}");
+				await expect.element(t.value).toMatchTextContent("2026-03-11T16:30");
+
+				await getDayPeriod().click();
+				await userEvent.keyboard(kbd.ARROW_UP);
+				await expect.element(t.value).toMatchTextContent("2026-03-11T04:30");
+			}
+		);
+
 		it("should keep PM when typing the hour and then pressing ArrowUp on it", async () => {
 			const t = await setupDayPeriod(at(21));
 
