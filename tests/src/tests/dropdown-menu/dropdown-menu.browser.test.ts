@@ -25,6 +25,7 @@ import DropdownMenuTooltipTriggerTest from "./dropdown-menu-tooltip-trigger-test
 import DropdownMenuScrollItemsTest from "./dropdown-menu-scroll-items-test.svelte";
 import MenuSubDirectionTest from "./menu-sub-direction-test.svelte";
 import DropdownMenuTextValueTest from "./dropdown-menu-text-value-test.svelte";
+import DropdownMenuCheckboxGroupLimitTest from "./dropdown-menu-checkbox-group-limit-test.svelte";
 
 const kbd = getTestKbd();
 const OPEN_KEYS = [kbd.ENTER, kbd.ARROW_DOWN, kbd.SPACE];
@@ -1385,6 +1386,23 @@ it("should fall back to the item's text content for typeahead without `textValue
 
 	await userEvent.keyboard("d");
 	await expect.element(page.getByTestId("date")).toHaveFocus();
+});
+
+it("should keep checkbox items in sync when their group refuses a change", async () => {
+	render(DropdownMenuCheckboxGroupLimitTest);
+	await page.getByTestId("trigger").click();
+	await expectExists(page.getByTestId("content"));
+
+	const one = page.getByTestId("one");
+	const two = page.getByTestId("two");
+	await expect.element(one).toHaveAttribute("aria-checked", "true");
+	// refused add
+	await two.click();
+	await expect.element(two).toHaveAttribute("aria-checked", "false");
+	await expect.element(one).toHaveAttribute("aria-checked", "true");
+	// refused removal
+	await one.click();
+	await expect.element(one).toHaveAttribute("aria-checked", "true");
 });
 
 // Chromium 133 reports 0 for a tap whose pointer events were default-prevented

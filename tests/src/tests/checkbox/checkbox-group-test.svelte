@@ -10,6 +10,7 @@
 		onFormSubmit,
 		getValue: getValueProp,
 		setValue: setValueProp,
+		acceptValue,
 		...restProps
 	}: Checkbox.GroupProps & {
 		/**
@@ -22,6 +23,7 @@
 		onFormSubmit?: (fd: FormData) => void;
 		setValue?: (value: string[]) => void;
 		getValue?: () => string[];
+		acceptValue?: (value: string[]) => boolean;
 	} = $props();
 
 	let myValue = $state(valueProp);
@@ -66,6 +68,7 @@
 				},
 				(v) => {
 					setValueProp?.(v);
+					if (acceptValue && !acceptValue(v)) return;
 					myValue = v;
 				}
 			}

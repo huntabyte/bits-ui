@@ -406,6 +406,39 @@ describe("Checkbox Group", () => {
 			expect(setMock).toHaveBeenCalledWith(["b", "d"]);
 		});
 
+		it("should keep a checkbox unchecked when the group refuses to add its value", async () => {
+			let submittedValues: string[] | undefined;
+			const t = await setupGroup({
+				name: "myGroup",
+				value: ["a", "b"],
+				acceptValue: (v) => v.length <= 2,
+				onFormSubmit: (fd: FormData) => {
+					submittedValues = fd.getAll("myGroup") as string[];
+				},
+			});
+			const [a, b, c] = t.checkboxes;
+			await c.click();
+			await expectUnchecked(c);
+			await expectChecked(a, b);
+			await expect.element(t.binding).toMatchTextContent("a,b");
+			await t.submit.click();
+			expect(submittedValues).toEqual(["a", "b"]);
+
+			// still usable after a refused change
+			await a.click();
+			await expectUnchecked(a);
+			await c.click();
+			await expectChecked(c);
+		});
+
+		it("should keep a checkbox checked when the group refuses to remove its value", async () => {
+			const t = await setupGroup({ value: ["a"], acceptValue: (v) => v.length >= 1 });
+			const [a] = t.checkboxes;
+			await a.click();
+			await expectChecked(a);
+			await expect.element(t.binding).toMatchTextContent("a");
+		});
+
 		it("should handle programmatic value changes", async () => {
 			const t = await setupGroup({ value: ["a", "b"] });
 			const [a, b, c, d] = t.checkboxes;
