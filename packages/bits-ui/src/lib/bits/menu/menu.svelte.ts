@@ -1605,11 +1605,16 @@ export class MenuCheckboxItemState {
 			watch(
 				() => this.opts.checked.current,
 				(checked) => {
+					const value = this.opts.value.current;
 					if (checked) {
-						this.group!.addValue(this.opts.value.current);
+						this.group!.addValue(value);
 					} else {
-						this.group!.removeValue(this.opts.value.current);
+						this.group!.removeValue(value);
 					}
+					// the group can refuse the change (e.g. through a function binding), so follow its value
+					if (!value) return;
+					const isInGroup = this.group!.opts.value.current.includes(value);
+					if (isInGroup !== checked) this.opts.checked.current = isInGroup;
 				}
 			);
 		}
