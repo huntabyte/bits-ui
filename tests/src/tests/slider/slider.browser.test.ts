@@ -372,6 +372,52 @@ describe("range", () => {
 		expectPercentages({ percentages: [80, 100], thumbs: [thumb0, thumb1], range });
 		expect(thumb1).toHaveFocus();
 	});
+
+	it.each([
+		{ key: kbd.END, from: 0, to: 2, expected: [20, 30, 100] },
+		{ key: kbd.HOME, from: 2, to: 0, expected: [0, 10, 20] },
+	])(
+		"should keep the values sorted when $key moves a thumb past two others",
+		async ({ key, from, to, expected }) => {
+			const onValueChange = vi.fn();
+			const onValueCommit = vi.fn();
+			await setup({ value: [10, 20, 30], onValueChange, onValueCommit }, "range");
+
+			(page.getByTestId(`thumb-${from}`).element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+
+			expect(onValueChange).toHaveBeenLastCalledWith(expected);
+			expect(onValueCommit).toHaveBeenLastCalledWith(expected);
+			await expect.element(page.getByTestId(`thumb-${to}`)).toHaveFocus();
+		}
+	);
+
+	it("should keep the values sorted when a fast drag moves a thumb past two others", async () => {
+		const onValueCommit = vi.fn();
+		await setup({ value: [10, 20, 30], onValueCommit }, "range");
+
+		const root = page.getByTestId("root").element() as HTMLElement;
+		const thumb = page.getByTestId("thumb-0").element() as HTMLElement;
+		// the test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const { left, width, top } = root.getBoundingClientRect();
+		const at = (percent: number): PointerEventInit => ({
+			bubbles: true,
+			cancelable: true,
+			clientX: left + (width * percent) / 100,
+			clientY: top,
+		});
+
+		thumb.dispatchEvent(new PointerEvent("pointerdown", at(10)));
+		document.dispatchEvent(new PointerEvent("pointermove", at(50)));
+		await expect.element(page.getByTestId("thumb-2")).toHaveFocus();
+		// the drag goes on with the same value
+		document.dispatchEvent(new PointerEvent("pointermove", at(25)));
+		document.dispatchEvent(new PointerEvent("pointerup", at(25)));
+
+		expect(onValueCommit).toHaveBeenLastCalledWith([20, 25, 30]);
+		await expect.element(page.getByTestId("thumb-1")).toHaveFocus();
+	});
 });
 
 describe("small min, max, step", () => {
@@ -1094,6 +1140,38 @@ describe("labels", () => {
 		});
 	});
 
+	describe("label alignment", () => {
+		it.each([
+			["horizontal", "ltr"],
+			["horizontal", "rtl"],
+			["vertical", "ltr"],
+			["vertical", "rtl"],
+		] as const)("should center labels on the thumb (%s, %s)", async (orientation, dir) => {
+			await setup(
+				{
+					value: [25],
+					step: 25,
+					orientation,
+					dir,
+					style: "display: block; position: relative; width: 200px; height: 200px;",
+				},
+				"labels"
+			);
+
+			const getCenter = (testId: string) => {
+				const rect = page.getByTestId(testId).element().getBoundingClientRect();
+				return orientation === "horizontal"
+					? rect.left + rect.width / 2
+					: rect.top + rect.height / 2;
+			};
+
+			await expect.element(page.getByTestId("thumb-0")).toBeInTheDocument();
+			const thumbCenter = getCenter("thumb-0");
+			expect(getCenter("thumb-label-0")).toBeCloseTo(thumbCenter, 0);
+			expect(getCenter("tick-label-1")).toBeCloseTo(thumbCenter, 0);
+		});
+	});
+
 	describe("labels with custom steps", () => {
 		it("should render correct tick labels for custom step values", async () => {
 			const t = await setup(
@@ -1255,4 +1333,45 @@ describe("layout changes", () => {
 			await vi.waitFor(() => expect(t.thumb.style.left).not.toBe(left));
 		}
 	);
+});
+
+describe("pointer release (#2377)", () => {
+	type OnValueCommit = (value: number | number[]) => void;
+	it.each([
+		{
+			type: "single",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderManyStepsTest, { max: 100, value: 50, onValueCommit }),
+		},
+		{
+			type: "multiple",
+			setup: (onValueCommit: OnValueCommit) =>
+				render(SliderMultiTest, { value: [50], onValueCommit }),
+		},
+	])("ends the $type drag when an element stops pointerup from bubbling", async ({ setup }) => {
+		const onValueCommit = vi.fn<OnValueCommit>();
+		await setup(onValueCommit);
+		const root = page.getByTestId("root").element() as HTMLElement;
+		// the multiple test slider has no size of its own
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const thumb = page.getByTestId("thumb");
+		const { left, width } = root.getBoundingClientRect();
+		const at = (ratio: number) => ({ bubbles: true, clientX: left + width * ratio });
+
+		const panel = document.createElement("div");
+		panel.addEventListener("pointerup", (e) => e.stopPropagation());
+		document.body.appendChild(panel);
+		try {
+			const down = new PointerEvent("pointerdown", { ...at(0.5), buttons: 1 });
+			thumb.element().dispatchEvent(down);
+			document.dispatchEvent(new PointerEvent("pointermove", { ...at(0.7), buttons: 1 }));
+			panel.dispatchEvent(new PointerEvent("pointerup", at(0.7)));
+			document.dispatchEvent(new PointerEvent("pointermove", at(0.2)));
+
+			await expect.element(thumb).toHaveAttribute("aria-valuenow", "70");
+			expect(onValueCommit).toHaveBeenCalledTimes(1);
+		} finally {
+			panel.remove();
+		}
+	});
 });

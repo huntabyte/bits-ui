@@ -137,6 +137,18 @@ describe("Toggle Group", () => {
 		await expect.element(page.getByTestId("item-4")).toBeDisabled();
 	});
 
+	it("should move the tab stop when the current one becomes disabled", async () => {
+		// @ts-expect-error - shh
+		const t = await render(ToggleGroupTest, { items });
+		await expect.element(page.getByTestId("item-1")).toHaveAttribute("tabindex", "0");
+
+		await t.rerender({ items: items.map((i) => ({ ...i, disabled: i.value === "1" })) });
+		await expect.element(page.getByTestId("item-2")).toHaveAttribute("tabindex", "0");
+		(page.getByTestId("binding").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.TAB);
+		await expect.element(page.getByTestId("item-2")).toHaveFocus();
+	});
+
 	it("should fire the `onChange` callback when changing", async () => {
 		let newValue = "";
 		function onValueChange(next: string) {

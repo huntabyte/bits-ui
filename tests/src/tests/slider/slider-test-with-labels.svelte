@@ -7,6 +7,7 @@
 		showTickLabels?: boolean;
 		showThumbLabels?: boolean;
 		orientation?: "horizontal" | "vertical";
+		style?: string;
 	};
 </script>
 

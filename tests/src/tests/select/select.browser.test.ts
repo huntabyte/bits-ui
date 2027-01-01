@@ -5,6 +5,7 @@ import { getTestId } from "../helpers/select.js";
 import { getTestKbd } from "../utils.js";
 import type { SelectForceMountTestProps } from "./select-force-mount-test.svelte";
 import SelectForceMountTest from "./select-force-mount-test.svelte";
+import SelectStaticForceMountTest from "./select-static-force-mount-test.svelte";
 import type { SelectMultipleTestProps } from "./select-multi-test.svelte";
 import SelectMultiTest from "./select-multi-test.svelte";
 import type { Item, SelectSingleTestProps } from "./select-test.svelte";
@@ -27,6 +28,8 @@ import SelectScrollButtonsTest from "./select-scroll-buttons-test.svelte";
 import SelectFieldsetDisabledTest from "./select-fieldset-disabled-test.svelte";
 import SelectSettlingContentTest from "./select-settling-content-test.svelte";
 import SelectChildTriggerTest from "./select-child-trigger-test.svelte";
+import SelectDataTypeaheadTest from "./select-data-typeahead-test.svelte";
+import DisabledOptionTest from "./disabled-option-test.svelte";
 import { page, userEvent } from "vitest/browser";
 
 const kbd = getTestKbd();
@@ -687,7 +690,7 @@ describe("select - single", () => {
 		await expectExists(t.getContent());
 		await t.rerender({ disabled: true });
 		await expect.element(page.getByTestId("2")).toHaveAttribute("data-disabled");
-		await page.getByTestId("2").click();
+		await page.getByTestId("2").click({ force: true });
 		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 		await t.rerender({ disabled: false });
@@ -715,6 +718,74 @@ describe("select - single", () => {
 		await expect.element(t.valueBinding).toHaveTextContent("1");
 		expect(onValueChange).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{ multiple: false, key: kbd.ENTER },
+		{ multiple: true, key: kbd.ENTER },
+		{ multiple: false, key: kbd.SPACE },
+		{ multiple: true, key: kbd.SPACE },
+	])(
+		"ignores $key on a highlighted option that becomes disabled (multiple: $multiple)",
+		async ({ multiple, key }) => {
+			const onValueChange = vi.fn();
+			await render(DisabledOptionTest, {
+				combobox: false,
+				multiple,
+				onValueChange,
+			});
+			const control = page.getByTestId("control").element() as HTMLElement;
+			control.focus();
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			await expect
+				.element(page.getByRole("option", { name: "Morning" }))
+				.toHaveAttribute("data-highlighted");
+			await userEvent.keyboard(kbd.ARROW_DOWN);
+			const option = page.getByTestId("afternoon");
+			await expect.element(option).toHaveAttribute("data-highlighted");
+			const node = option.element();
+			(page.getByTestId("disable-option").element() as HTMLButtonElement).click();
+			await expect.element(option).toHaveAttribute("data-disabled");
+			expect(option.element()).toBe(node);
+			expect(document.activeElement).toBe(control);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
+
+	it("sets aria-disabled on disabled options", async () => {
+		const t = await setupSingle(
+			{},
+			testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+		);
+		await t.trigger.click();
+		await expectExists(t.getContent());
+		await expect.element(page.getByTestId("2")).toHaveAttribute("aria-disabled", "true");
+		await expect.element(page.getByTestId("1")).not.toHaveAttribute("aria-disabled", "true");
+	});
+
+	it.each([kbd.ENTER, kbd.SPACE])(
+		"ignores %s after hovering an already-disabled option",
+		async (key) => {
+			const onValueChange = vi.fn();
+			const t = await setupSingle(
+				{ value: "1", onValueChange },
+				testItems.map((item) => ({ ...item, disabled: item.value === "2" }))
+			);
+			const trigger = t.trigger.element() as HTMLElement;
+			trigger.focus();
+			await userEvent.keyboard(kbd.ENTER);
+			await expect.element(page.getByTestId("1")).toHaveAttribute("data-highlighted");
+			const option = page.getByTestId("2");
+			await expect.element(option).toHaveAttribute("data-disabled");
+			await userEvent.hover(option);
+			await expect
+				.element(t.trigger)
+				.toHaveAttribute("aria-activedescendant", option.element().id);
+			expect(document.activeElement).toBe(trigger);
+			await userEvent.keyboard(key);
+			expect(onValueChange).not.toHaveBeenCalled();
+		}
+	);
 
 	it("should not open when disabled on touch devices", async () => {
 		const t = await setupSingle({ disabled: true });
@@ -838,6 +909,26 @@ describe("select - single", () => {
 		expect(Math.abs(itemCenter - viewportCenter)).toBeLessThanOrEqual(1);
 	});
 
+	it("should update the scroll down button when the viewport resizes without scrolling", async () => {
+		await render(SelectScrollButtonsTest, { height: "auto" });
+		await page.getByTestId("trigger").click();
+		const button = page.getByTestId("scroll-down-button");
+		await expectExists(page.getByTestId("content"));
+		const content = page.getByTestId("content").element() as HTMLElement;
+		const viewport = page.getByTestId("viewport").element() as HTMLElement;
+		await nextFrame();
+		await nextFrame();
+		expect(viewport.clientHeight).toBe(viewport.scrollHeight);
+		await expectNotExists(button);
+
+		content.style.maxHeight = "200px";
+		await expectExists(button);
+		expect(viewport.scrollTop).toBe(0);
+
+		content.style.maxHeight = "";
+		await expectNotExists(button);
+	});
+
 	it("should keep the user's scroll position when the scroll down button remounts", async () => {
 		await render(SelectScrollButtonsTest, { overlayScrollButtons: true });
 
@@ -866,6 +957,25 @@ describe("select - single", () => {
 		await sleep(100);
 
 		expect(viewport.scrollTop).toBeGreaterThanOrEqual(bottom - 20);
+	});
+
+	it("should scroll to the selection each time force-mounted static content opens", async () => {
+		await render(SelectStaticForceMountTest);
+
+		for (let i = 0; i < 2; i++) {
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("viewport"));
+			await vi.waitFor(() => {
+				const viewport = page.getByTestId("viewport").element().getBoundingClientRect();
+				const selected = page.getByTestId("item-40").element().getBoundingClientRect();
+				expect(selected.top).toBeGreaterThanOrEqual(viewport.top);
+				expect(selected.bottom).toBeLessThanOrEqual(viewport.bottom);
+			});
+			await expectExists(page.getByTestId("scroll-up-button"));
+			await expectExists(page.getByTestId("scroll-down-button"));
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("viewport"));
+		}
 	});
 
 	it("should still scroll the selected item into view when opening", async () => {
@@ -989,6 +1099,30 @@ describe("select - single", () => {
 				.closest<HTMLElement>("[role=option]")!;
 		}
 
+		it("should not select an item when a press on the scroll down button ends on it after the button unmounts", async () => {
+			await render(SelectScrollButtonsTest);
+			await page.getByTestId("trigger").click();
+			await expectExists(page.getByTestId("content"));
+			await sleep(100);
+			const downButton = page.getByTestId("scroll-down-button").element();
+			const rect = downButton.getBoundingClientRect();
+			const point = {
+				clientX: rect.left + rect.width / 2,
+				clientY: rect.top + rect.height / 2,
+			};
+			downButton.dispatchEvent(mousePointer("pointerdown", point));
+
+			// the list reaches its end and the button unmounts under the pointer
+			const viewport = page.getByTestId("viewport").element() as HTMLElement;
+			viewport.scrollTop = viewport.scrollHeight;
+			await expectNotExists(page.getByTestId("scroll-down-button"));
+			await sleep(100);
+
+			itemAt(point).dispatchEvent(mousePointer("pointerup", point));
+			await expectExists(page.getByTestId("content"));
+			await expect.element(page.getByTestId("trigger")).toMatchTextContent(/^Open Listbox$/);
+		});
+
 		it("should select the pressed item when the list scrolls under a still pointer", async () => {
 			const point = await pressItem("item-3");
 			const viewport = page.getByTestId("viewport").element() as HTMLElement;
@@ -1055,6 +1189,17 @@ describe("select - single", () => {
 		await expectHighlighted(page.getByTestId("empty"));
 		await expectNotHighlighted(page.getByTestId("1"));
 	});
+
+	it.each(["right", "middle"] as const)(
+		"should not select an item on a %s click",
+		async (button) => {
+			const onValueChange = vi.fn();
+			const t = await openSingle({ onValueChange });
+			await page.getByTestId("1").click({ button });
+			expect(onValueChange).not.toHaveBeenCalled();
+			await expectExists(t.getContent());
+		}
+	);
 });
 
 ////////////////////////////////////
@@ -1729,8 +1874,8 @@ describe("Settling content", () => {
 		);
 	}
 
-	async function openOnLastItem() {
-		await render(SelectSettlingContentTest, { value: "59" });
+	async function openOnLastItem(scale?: string) {
+		await render(SelectSettlingContentTest, { value: "59", scale });
 		await page.getByTestId("trigger").click();
 		await expectExists(page.getByTestId("content"));
 		const viewport = page.getByTestId("viewport").element() as HTMLElement;
@@ -1750,6 +1895,14 @@ describe("Settling content", () => {
 		);
 		await afterResizeDelivery();
 	}
+
+	it("should keep the highlighted item in view while the content is scaled", async () => {
+		// Hold a frame of the opening transition without depending on animation timing.
+		const { viewport } = await openOnLastItem("0.92");
+		await userEvent.keyboard(kbd.HOME);
+		const first = page.getByTestId("item-0").element() as HTMLElement;
+		await vi.waitFor(() => expect(itemInView(viewport, first)).toBe(true));
+	});
 
 	it("should keep the selected item in view while chrome mounts after the content is positioned", async () => {
 		const { viewport, item, footer } = await openOnLastItem();
@@ -1805,7 +1958,8 @@ describe("select - activation without a pointer press", () => {
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});
 
-	it("should not toggle again on the click that ends a tap", async () => {
+	// Chromium 133 reports 0 for a tap whose pointer events were default-prevented
+	it.each([1, 0])("should not toggle again on a tap's click with detail %i", async (detail) => {
 		const onOpenChange = vi.fn();
 		const t = await setupSingle({ onOpenChange });
 		const trigger = t.trigger.element();
@@ -1824,8 +1978,14 @@ describe("select - activation without a pointer press", () => {
 		// a touch click can arrive in a later task than the `pointerup` (Chromium on Android)
 		await new Promise((resolve) => setTimeout(resolve));
 		trigger.dispatchEvent(
-			new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+			new PointerEvent("click", {
+				bubbles: true,
+				cancelable: true,
+				pointerType: "touch",
+				detail,
+			})
 		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
 		await expectExists(t.getContent());
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});
@@ -1898,6 +2058,34 @@ describe("select - touch presses on an item", () => {
 		await expect.element(t.valueBinding).toMatchTextContent("1");
 	});
 
+	it("should not let the click that ends a tap reach the element behind the item", async () => {
+		const onValueChange = vi.fn();
+		const t = await setupSingle({ onValueChange });
+		await t.trigger.click();
+		const item = page.getByTestId("1").element();
+		const rect = item.getBoundingClientRect();
+		const x = rect.left + rect.width / 2;
+		const y = rect.top + rect.height / 2;
+		// a button under the item, earlier in the DOM so the content paints over it
+		const behind = document.createElement("button");
+		behind.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;
+		const onBehindClick = vi.fn();
+		behind.addEventListener("click", onBehindClick);
+		document.body.prepend(behind);
+		try {
+			expect(document.elementFromPoint(x, y)).toBe(item);
+			press(item, "touch");
+			// the browser hit-tests the tap's click after `pointerup` handlers have run
+			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+			click(document.elementFromPoint(x, y)!);
+			expect(onBehindClick).not.toHaveBeenCalled();
+			expect(onValueChange).toHaveBeenCalledTimes(1);
+			await expect.element(t.valueBinding).toMatchTextContent("1");
+		} finally {
+			behind.remove();
+		}
+	});
+
 	// a finger that moves on a `touch-action: none` item ends in a `pointerup` with no click
 	it("should select once when a tap follows a press that ended without a click", async () => {
 		const onValueChange = vi.fn();
@@ -1933,5 +2121,39 @@ describe("select - touch presses on an item", () => {
 		click(item);
 		expect(onValueChange).toHaveBeenCalledTimes(1);
 		await expect.element(t.valueBinding).toMatchTextContent("1");
+	});
+});
+
+describe("select - typeahead on the closed trigger", () => {
+	const typeaheadItems: Item[] = [
+		{ value: "apple", label: "Apple" },
+		{ value: "banana", label: "Banana" },
+		{ value: "cherry", label: "Cherry" },
+	];
+
+	async function setupTypeahead() {
+		await render(SelectDataTypeaheadTest, { items: typeaheadItems });
+		const trigger = page.getByTestId("trigger");
+		(trigger.element() as HTMLElement).focus();
+		return { value: page.getByTestId("value") };
+	}
+
+	it("should select the matching item when a character is typed", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("c");
+		await expect.element(t.value).toHaveTextContent("cherry");
+	});
+
+	it("should select the matching item when a capital letter is typed with Shift", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("{Shift>}c{/Shift}");
+		await expect.element(t.value).toHaveTextContent("cherry");
+	});
+
+	it("should not treat modifier key presses as typeahead input", async () => {
+		const t = await setupTypeahead();
+		await userEvent.keyboard("{Control>}{/Control}");
+		await userEvent.keyboard("b");
+		await expect.element(t.value).toHaveTextContent("banana");
 	});
 });

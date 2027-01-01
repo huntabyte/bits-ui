@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getEventTargetClosest } from "#lib/internal/events.js";
+	import { getEventTargetClosest, isEventTargetWithin } from "#lib/internal/events.js";
 	import { boxWith, mergeProps } from "svelte-toolbelt";
 	import type { ContextMenuContentProps } from "../types.js";
 	import { MenuContentState } from "#lib/bits/menu/menu.svelte.js";
@@ -80,10 +80,10 @@
 		contentState.parentMenu.onClose();
 	}
 
-	function isValidEvent(e: PointerEvent) {
+	function isValidEvent(e: PointerEvent, node: HTMLElement) {
 		if ("button" in e && e.button === 2) {
 			const target = e.target as HTMLElement;
-			if (!target) return false;
+			if (!target || isEventTargetWithin(e, node)) return false;
 			const isAnotherContextTrigger =
 				target.closest(`[${CONTEXT_MENU_TRIGGER_ATTR}]`) !==
 				contentState.parentMenu.triggerNode;

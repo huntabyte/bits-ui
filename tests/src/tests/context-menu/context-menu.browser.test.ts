@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, server, userEvent } from "vitest/browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { getTestKbd } from "../utils.js";
@@ -640,6 +640,8 @@ it("should open nested context menus", async () => {
 	await expectExists(page.getByTestId("content"));
 	await waitForDismissibleLayer(page.getByTestId("content"));
 	await page.getByTestId("nested-trigger").click({ button: "right" });
+	// Let the parent layer's debounced outside-press handler run before asserting.
+	await new Promise((resolve) => setTimeout(resolve, 50));
 	await expectExists(page.getByTestId("nested-content"));
 	await expectExists(page.getByTestId("content"));
 });
@@ -701,4 +703,108 @@ it("should leave only the last menu open after rapid right clicks across trigger
 		.poll(() => document.querySelectorAll("[data-context-menu-content]").length)
 		.toBe(1);
 	await expectExists(page.getByTestId(`content-${order.at(-1)}`));
+});
+
+function touch(el: Element, type: string, x: number, y = 0) {
+	const init = { pointerType: "touch", pointerId: 1, clientX: x, clientY: y, bubbles: true };
+	return el.dispatchEvent(new PointerEvent(type, { ...init, cancelable: true }));
+}
+
+const longPressDelay = () => new Promise((resolve) => setTimeout(resolve, 800));
+
+it("should open on a touch hold that jitters by up to 10px", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	touch(trigger, "pointerdown", 20, 20);
+	touch(trigger, "pointermove", 23, 24);
+	touch(trigger, "pointermove", 26, 28);
+	await longPressDelay();
+	await expectExists(t.getContent());
+});
+
+it("should not open when a touch moves more than 10px before the hold ends", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	touch(trigger, "pointerdown", 20, 20);
+	touch(trigger, "pointermove", 20, 31);
+	touch(trigger, "pointermove", 20, 20);
+	await longPressDelay();
+	await expectNotExists(t.getContent());
+});
+
+it.skipIf(server.browser !== "chromium")(
+	"should not open when a pen slides off the trigger during the hold",
+	async () => {
+		const t = await setup();
+		const rect = t.trigger.element().getBoundingClientRect();
+		const y = rect.y + rect.height / 2;
+		const pen = (type: string, x: number) =>
+			(cdp() as unknown as { send: (method: string, params: object) => Promise<void> }).send(
+				"Input.dispatchMouseEvent",
+				{
+					type,
+					x,
+					y,
+					button: "left",
+					buttons: type === "mouseReleased" ? 0 : 1,
+					clickCount: 1,
+					pointerType: "pen",
+				}
+			);
+
+		const onPointerDown = vi.fn();
+		t.trigger.element().addEventListener("pointerdown", onPointerDown);
+		try {
+			await pen("mousePressed", rect.right - 4);
+			await pen("mouseMoved", rect.right - 2);
+			await pen("mouseMoved", rect.right + 40);
+			await longPressDelay();
+			expect(onPointerDown).toHaveBeenCalledTimes(1);
+			await expectNotExists(t.getContent());
+		} finally {
+			await pen("mouseReleased", rect.right + 40);
+		}
+	}
+);
+
+it("should swallow the click that follows a long press, and only that one", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element();
+	const child = trigger.appendChild(document.createElement("a"));
+	child.href = "#somewhere";
+	const onClick = vi.fn((e: Event) => e.preventDefault());
+	child.addEventListener("click", onClick);
+	onTestFinished(() => child.remove());
+	const tapClick = () =>
+		child.dispatchEvent(
+			new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+		);
+
+	touch(child, "pointerdown", 20);
+	await longPressDelay();
+	await expectExists(t.getContent());
+
+	expect(touch(child, "pointerup", 20)).toBe(false);
+	expect(tapClick()).toBe(false);
+	expect(onClick).not.toHaveBeenCalled();
+
+	// an ordinary tap afterwards goes through
+	touch(child, "pointerdown", 20);
+	expect(touch(child, "pointerup", 20)).toBe(true);
+	tapClick();
+	expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+it("should not swallow a keyboard click when a long press got no click of its own", async () => {
+	const t = await setup();
+	const trigger = t.trigger.element() as HTMLElement;
+	const onClick = vi.fn();
+	trigger.addEventListener("click", onClick);
+	onTestFinished(() => trigger.removeEventListener("click", onClick));
+
+	touch(trigger, "pointerdown", 20);
+	await longPressDelay();
+	touch(trigger, "pointerup", 20);
+	trigger.click();
+	expect(onClick).toHaveBeenCalledTimes(1);
 });

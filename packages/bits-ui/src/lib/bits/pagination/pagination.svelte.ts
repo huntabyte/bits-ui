@@ -47,6 +47,7 @@ export class PaginationRootState {
 		return Math.ceil(this.opts.count.current / this.opts.perPage.current);
 	});
 	readonly range = $derived.by(() => {
+		if (this.opts.count.current === 0) return { start: 0, end: 0 };
 		const start = (this.opts.page.current - 1) * this.opts.perPage.current;
 		const end = Math.min(start + this.opts.perPage.current, this.opts.count.current);
 		return { start: start + 1, end };

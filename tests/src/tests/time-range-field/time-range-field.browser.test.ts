@@ -234,6 +234,20 @@ it("should render an input for the start and end", async () => {
 	await expect.element(t.end.getHiddenInput()).toBeInTheDocument();
 });
 
+it("should disable both hidden inputs when the `disabled` prop is set to true", async () => {
+	const t = await setup({
+		disabled: true,
+		startProps: {
+			name: "start-hidden-input",
+		},
+		endProps: {
+			name: "end-hidden-input",
+		},
+	});
+	await expect.element(t.start.getHiddenInput()).toBeDisabled();
+	await expect.element(t.end.getHiddenInput()).toBeDisabled();
+});
+
 it("should populate calendar date with keyboard", async () => {
 	const t = await setup({ value: time });
 
@@ -303,4 +317,60 @@ it("should reset partially entered segments when the value is reset externally",
 	await page.getByTestId("reset").click();
 	await expect.element(start.getHour()).toHaveTextContent("––");
 	await expect.element(end.getHour()).toHaveTextContent("––");
+});
+
+for (const side of ["start", "end"] as const) {
+	it(`should call \`onValueChange\` with an empty range when a ${side} segment is cleared`, async () => {
+		const calls: string[] = [];
+		const t = await setup({
+			value: { start: new Time(12, 30), end: new Time(17, 30) },
+			hourCycle: 24,
+			onValueChange: (v) => calls.push(`${v?.start} - ${v?.end}`),
+		});
+
+		await t[side].getMinute().click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		const partial = side === "start" ? "12:03:00 - 17:30:00" : "12:30:00 - 17:03:00";
+		await expect.poll(() => calls).toEqual([partial]);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.poll(() => calls).toEqual([partial, "undefined - undefined"]);
+
+		// the other segments are kept
+		await expect.element(t.start.input).toHaveTextContent(side === "start" ? "12:––" : "12:30");
+		await expect.element(t.end.input).toHaveTextContent(side === "end" ? "17:––" : "17:30");
+
+		// an external reset still clears them
+		await page.getByTestId("reset").click();
+		await expect.element(t.start.input).toHaveTextContent("––:––");
+		await expect.element(t.end.input).toHaveTextContent("––:––");
+	});
+}
+
+it("should keep working when the parent stores `undefined` after a segment is cleared", async () => {
+	const errors = await collectErrors(async () => {
+		const t = await setup({
+			value: { start: new Time(12, 30), end: new Time(17, 30) },
+			hourCycle: 24,
+			unsetIncomplete: true,
+		});
+
+		await t.end.getMinute().click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.end.value).toHaveTextContent("");
+		await expect.element(t.end.input).toHaveTextContent("17:––");
+
+		await userEvent.keyboard("15");
+		await expect.element(t.end.value).toHaveTextContent("17:15:00");
+
+		// a reset right after a clear is still applied
+		await t.end.getMinute().click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.end.input).toHaveTextContent("17:––");
+		await page.getByTestId("reset").click();
+		await expect.element(t.start.input).toHaveTextContent("––:––");
+		await expect.element(t.end.input).toHaveTextContent("––:––");
+	});
+	expect(errors).toEqual([]);
 });

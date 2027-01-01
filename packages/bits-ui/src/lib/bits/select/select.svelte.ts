@@ -34,10 +34,11 @@ import type {
 	RefAttachment,
 } from "#lib/internal/types.js";
 import { noop } from "#lib/internal/noop.js";
-import { isDisabledElement, isIOS } from "#lib/internal/is.js";
+import { isDisabledElement, isPresslessClick } from "#lib/internal/is.js";
 import { createBitsAttrs } from "#lib/internal/attrs.js";
 import { getFloatingContentCSSVars } from "#lib/internal/floating-svelte/floating-utils.svelte.js";
 import { DataTypeahead } from "#lib/internal/data-typeahead.svelte.js";
+import { SvelteResizeObserver } from "#lib/internal/svelte-resize-observer.svelte.js";
 import { DOMTypeahead } from "#lib/internal/dom-typeahead.svelte.js";
 import { PresenceManager } from "#lib/internal/presence-manager.svelte.js";
 import { registerBitAgent, type BitAgentItem } from "#lib/internal/agent-hook.js";
@@ -132,6 +133,11 @@ abstract class SelectBaseRootState {
 	 * pointer before the release, which then lands on a neighbouring item.
 	 */
 	pressedItem: { item: SelectItemState; x: number; y: number } | null = null;
+	/**
+	 * A scroll button can unmount under a held pointer once the list reaches its end,
+	 * so the release lands on the item that takes its place and must not select it.
+	 */
+	pressedScrollButton = false;
 	isCombobox = false;
 	domContext = new DOMContext(() => null);
 
@@ -154,6 +160,7 @@ abstract class SelectBaseRootState {
 				this.inputGeneration++;
 				this.setHighlightedNode(null);
 				this.pressedItem = null;
+				this.pressedScrollButton = false;
 			}
 		});
 
@@ -208,13 +215,21 @@ abstract class SelectBaseRootState {
 		// scrollable ancestor
 		const nodeRect = node.getBoundingClientRect();
 		const viewportRect = viewport.getBoundingClientRect();
+		// Rects include the content's opening scale, but scrollTop uses layout pixels.
+		const height = viewport.offsetHeight;
+		if (!height || !viewportRect.height) return;
+		const scaleY =
+			Math.round(viewportRect.height) === height ? 1 : viewportRect.height / height;
 		if (this.opts.scrollAlignment.current === "center") {
 			viewport.scrollTop +=
-				nodeRect.top + nodeRect.height / 2 - (viewportRect.top + viewportRect.height / 2);
+				(nodeRect.top +
+					nodeRect.height / 2 -
+					(viewportRect.top + viewportRect.height / 2)) /
+				scaleY;
 		} else if (nodeRect.top < viewportRect.top) {
-			viewport.scrollTop -= viewportRect.top - nodeRect.top;
+			viewport.scrollTop -= (viewportRect.top - nodeRect.top) / scaleY;
 		} else if (nodeRect.bottom > viewportRect.bottom) {
-			viewport.scrollTop += nodeRect.bottom - viewportRect.bottom;
+			viewport.scrollTop += (nodeRect.bottom - viewportRect.bottom) / scaleY;
 		}
 	}
 
@@ -882,6 +897,7 @@ export class SelectInputState {
 		if (e.key === kbd.ENTER && !e.isComposing) {
 			e.preventDefault();
 			if (this.root.opts.disabled.current) return;
+			if (this.root.highlightedNode?.hasAttribute("data-disabled")) return;
 
 			const isCurrentSelectedValue =
 				this.root.highlightedValue === this.root.opts.value.current;
@@ -1077,11 +1093,11 @@ export class SelectComboTriggerState {
 
 	/**
 	 * Screen readers can activate the trigger with a `click` that no pointer events
-	 * precede (VoiceOver in Safari). A click that ends a press has a non-zero `detail`
-	 * and was already handled by `onpointerdown` / `onpointerup`.
+	 * precede (VoiceOver in Safari). A click that ends a press was already handled by
+	 * `onpointerdown` / `onpointerup`.
 	 */
 	onclick(e: BitsMouseEvent) {
-		if (this.root.opts.disabled.current || e.detail !== 0) return;
+		if (this.root.opts.disabled.current || !isPresslessClick(e)) return;
 		this.#focusInputAndToggle();
 		e.preventDefault();
 	}
@@ -1169,12 +1185,11 @@ export class SelectTriggerState {
 	/**
 	 * Logic used to handle keyboard selection/deselection.
 	 *
-	 * If it returns true, it means the item was selected and whatever is calling
-	 * this function should return early
-	 *
+	 * Returns true if the caller should stop handling the key.
 	 */
 	#handleKeyboardSelection() {
 		if (this.root.opts.disabled.current) return false;
+		if (this.root.highlightedNode?.hasAttribute("data-disabled")) return true;
 		const isCurrentSelectedValue = this.root.highlightedValue === this.root.opts.value.current;
 
 		if (!this.root.opts.allowDeselect.current && isCurrentSelectedValue && !this.root.isMulti) {
@@ -1216,7 +1231,12 @@ export class SelectTriggerState {
 				e.preventDefault();
 				this.root.handleOpen();
 			} else if (!this.root.isMulti && this.root.dataTypeaheadEnabled) {
-				this.#dataTypeahead.handleTypeaheadSearch(e.key);
+				// only printable characters belong in the typeahead buffer; keys like `Shift`
+				// would otherwise be appended as text and break the match for capital letters
+				const isModifierKey = e.ctrlKey || e.altKey || e.metaKey;
+				if (!isModifierKey && e.key.length === 1) {
+					this.#dataTypeahead.handleTypeaheadSearch(e.key);
+				}
 				return;
 			}
 
@@ -1319,9 +1339,9 @@ export class SelectTriggerState {
 		currTarget.focus();
 
 		// Screen readers can activate the trigger with a `click` that no pointer events
-		// precede (VoiceOver in Safari). A click that ends a press has a non-zero `detail`
-		// and was already handled by `onpointerdown` / `onpointerup`.
-		if (this.root.opts.disabled.current || e.detail !== 0) return;
+		// precede (VoiceOver in Safari). A click that ends a press was already handled by
+		// `onpointerdown` / `onpointerup`.
+		if (this.root.opts.disabled.current || !isPresslessClick(e)) return;
 		if (this.root.opts.open.current) {
 			this.root.handleClose();
 		} else {
@@ -1476,6 +1496,7 @@ export class SelectContentState {
 	// every press starts fresh, so a press that ended off an item isn't reused
 	onpointerdowncapture = () => {
 		this.root.pressedItem = null;
+		this.root.pressedScrollButton = false;
 	};
 
 	readonly #styles = $derived.by(() => {
@@ -1590,12 +1611,29 @@ export class SelectItemState {
 	readonly #isHighlightedAndEnabled = $derived.by(() => this.isHighlighted && !this.isDisabled);
 	readonly prevHighlighted = new Previous(() => this.isHighlighted);
 	mounted = $state(false);
-	#removeTouchClickListener: (() => void) | undefined;
+	#touchClickPending = false;
 
 	constructor(opts: SelectItemStateOpts, root: SelectRoot) {
 		this.opts = opts;
 		this.root = root;
 		this.attachment = attachRef(opts.ref);
+
+		// a listener on the item itself, from mount, so iOS Safari treats the item as
+		// clickable and sends the tap's click to it rather than to what's behind it
+		watch(
+			() => this.opts.ref.current,
+			(node) => {
+				if (!node) return;
+				return on(node, "click", () => {
+					if (!this.#touchClickPending) return;
+					this.#touchClickPending = false;
+					this.handleSelect();
+					// set highlighted node since we don't do it on `pointermove` events
+					// for touch devices
+					this.root.setHighlightedNode(this.opts.ref.current);
+				});
+			}
+		);
 
 		watch([() => this.isHighlighted, () => this.prevHighlighted.current], () => {
 			if (this.isHighlighted) {
@@ -1677,11 +1715,19 @@ export class SelectItemState {
 	 */
 	onpointerup(e: BitsPointerEvent) {
 		// not every touch `pointerup` is followed by a click (a finger that moves on a
-		// `touch-action: none` item isn't), which leaves the earlier listener armed
-		this.#removeTouchClickListener?.();
+		// `touch-action: none` item isn't), which would leave an earlier tap pending
+		this.#touchClickPending = false;
 		if (e.defaultPrevented || !this.opts.ref.current) return;
 		const press = this.root.pressedItem;
 		this.root.pressedItem = null;
+		// the press began on a scroll button that has since unmounted: not a selection
+		if (this.root.pressedScrollButton) {
+			this.root.pressedScrollButton = false;
+			e.preventDefault();
+			return;
+		}
+		// only the primary button selects, as on the trigger
+		if (e.button !== 0) return;
 		// released on another item without the pointer moving: the list moved under it
 		if (
 			press &&
@@ -1693,32 +1739,16 @@ export class SelectItemState {
 			return;
 		}
 		/**
-		 * For one reason or another, when it's a touch pointer and _not_ on IOS,
-		 * we need to listen for the immediate click event to handle the selection,
-		 * otherwise a click event will fire on the element _behind_ the item.
+		 * For touch, select on the click that ends the tap, otherwise the content closes
+		 * on `pointerup` and that click fires on the element _behind_ the item.
 		 */
-		if (e.pointerType === "touch" && !isIOS) {
-			this.#removeTouchClickListener = on(
-				this.opts.ref.current,
-				"click",
-				() => {
-					this.handleSelect();
-					// set highlighted node since we don't do it on `pointermove` events
-					// for touch devices
-					this.root.setHighlightedNode(this.opts.ref.current);
-				},
-				{ once: true }
-			);
+		if (e.pointerType === "touch") {
+			this.#touchClickPending = true;
 			return;
 		}
 		e.preventDefault();
 
 		this.handleSelect();
-		if (e.pointerType === "touch") {
-			// set highlighted node since we don't do it on `pointermove` events
-			// for touch devices
-			this.root.setHighlightedNode(this.opts.ref.current);
-		}
 	}
 
 	onpointermove(e: BitsPointerEvent) {
@@ -1740,6 +1770,7 @@ export class SelectItemState {
 				id: this.opts.id.current,
 				role: "option",
 				"aria-selected": boolToStr(this.isSelected),
+				"aria-disabled": boolToStrTrueOrUndef(this.isDisabled),
 				"data-value": this.opts.value.current,
 				"data-disabled": boolToEmptyStrOrUndef(this.isDisabled),
 				"data-highlighted": boolToEmptyStrOrUndef(this.#isHighlightedAndEnabled),
@@ -1933,6 +1964,19 @@ export class SelectScrollButtonImplState {
 		this.onpointerleave = this.onpointerleave.bind(this);
 	}
 
+	watchViewport(handleScroll: (manual?: boolean) => void) {
+		const getViewport = () => (this.content.isPositioned ? this.root.viewportNode : null);
+		watch(getViewport, (viewport) => {
+			if (!viewport) return;
+			handleScroll(true);
+			return on(viewport, "scroll", () => handleScroll());
+		});
+
+		// The available height can settle after placement. Mounting a button can itself
+		// resize the viewport, so update outside the resize observer's delivery.
+		new SvelteResizeObserver(getViewport, () => handleScroll(true));
+	}
+
 	handleUserScroll() {
 		this.content.domContext.clearTimeout(this.userScrollTimer);
 		this.isUserScrolling = true;
@@ -1948,6 +1992,11 @@ export class SelectScrollButtonImplState {
 	}
 
 	onpointerdown(_: BitsPointerEvent) {
+		this.root.pressedScrollButton = true;
+		this.startAutoScroll();
+	}
+
+	startAutoScroll() {
 		if (this.autoScrollTimer !== null || !this.root.opts.open.current) return;
 		this.content.userHasScrolled = true;
 		const autoScroll = (tick: number) => {
@@ -1963,8 +2012,8 @@ export class SelectScrollButtonImplState {
 		);
 	}
 
-	onpointermove(e: BitsPointerEvent) {
-		this.onpointerdown(e);
+	onpointermove(_: BitsPointerEvent) {
+		this.startAutoScroll();
 	}
 
 	onpointerleave(_: BitsPointerEvent) {
@@ -2004,12 +2053,7 @@ export class SelectScrollDownButtonState {
 		this.root = scrollButtonState.root;
 		this.scrollButtonState.onAutoScroll = this.handleAutoScroll;
 
-		watch([() => this.root.viewportNode, () => this.content.isPositioned], () => {
-			const viewport = this.root.viewportNode;
-			if (!viewport || !this.content.isPositioned) return;
-			this.handleScroll(true);
-			return on(viewport, "scroll", () => this.handleScroll());
-		});
+		this.scrollButtonState.watchViewport(this.handleScroll);
 
 		/**
 		 * If the input value changes, this means that the filtered items may have changed,
@@ -2075,12 +2119,7 @@ export class SelectScrollUpButtonState {
 		this.root = scrollButtonState.root;
 		this.scrollButtonState.onAutoScroll = this.handleAutoScroll;
 
-		watch([() => this.root.viewportNode, () => this.content.isPositioned], () => {
-			if (!this.root.viewportNode || !this.content.isPositioned) return;
-
-			this.handleScroll(true);
-			return on(this.root.viewportNode, "scroll", () => this.handleScroll());
-		});
+		this.scrollButtonState.watchViewport(this.handleScroll);
 	}
 
 	/**

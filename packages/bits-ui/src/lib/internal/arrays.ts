@@ -11,13 +11,19 @@ export function arraysAreEqual<T extends Array<unknown>>(arr1: T, arr2: T): bool
  * A utility function that compares two values for equality.
  */
 function isEqual(a: unknown, b: unknown): boolean {
-	if (Number.isNaN(a as number) && Number.isNaN(b as number)) return true;
+	if (Object.is(a, b)) return true;
 
 	if (Array.isArray(a) && Array.isArray(b)) return arraysAreEqual(a as unknown[], b as unknown[]);
 
-	if (typeof a === "object" && typeof b === "object") return isDeepEqual(a, b);
+	if (isPlainObject(a) && isPlainObject(b)) return isDeepEqual(a, b);
 
-	return Object.is(a, b);
+	return false;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	if (typeof value !== "object" || value === null) return false;
+	const prototype = Object.getPrototypeOf(value);
+	return prototype === Object.prototype || prototype === null;
 }
 
 /**

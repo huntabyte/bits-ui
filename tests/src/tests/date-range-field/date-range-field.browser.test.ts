@@ -220,6 +220,24 @@ it("should render an input for the start and end", async () => {
 		.toBeInTheDocument();
 });
 
+it("should disable both hidden inputs when the `disabled` prop is set to true", async () => {
+	const t = await setup({
+		disabled: true,
+		startProps: {
+			name: "start-hidden-input",
+		},
+		endProps: {
+			name: "end-hidden-input",
+		},
+	});
+	await expect
+		.element(t.container.querySelector<HTMLInputElement>('input[name="start-hidden-input"]'))
+		.toBeDisabled();
+	await expect
+		.element(t.container.querySelector<HTMLInputElement>('input[name="end-hidden-input"]'))
+		.toBeDisabled();
+});
+
 it("should populate calendar date with keyboard", async () => {
 	const t = await setup({ value: calendarDate });
 
@@ -433,4 +451,62 @@ it("should reset partially entered segments when the value is reset externally",
 	await page.getByTestId("reset").click();
 	await expect.element(start.month).toHaveTextContent("mm");
 	await expect.element(end.month).toHaveTextContent("mm");
+});
+
+for (const side of ["start", "end"] as const) {
+	it(`should call \`onValueChange\` with an empty range when a ${side} segment is cleared`, async () => {
+		const calls: string[] = [];
+		const t = await setup({
+			value: { start: new CalendarDate(2026, 3, 10), end: new CalendarDate(2026, 3, 20) },
+			onValueChange: (v) => calls.push(`${v?.start} - ${v?.end}`),
+		});
+
+		await t[side].day.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		const partial = side === "start" ? "2026-03-01 - 2026-03-20" : "2026-03-10 - 2026-03-02";
+		await expect.poll(() => calls).toEqual([partial]);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.poll(() => calls).toEqual([partial, "undefined - undefined"]);
+
+		// the other segments are kept
+		await expect
+			.element(t.startInput)
+			.toHaveTextContent(side === "start" ? "03/dd/2026" : "03/10/2026");
+		await expect
+			.element(t.endInput)
+			.toHaveTextContent(side === "end" ? "03/dd/2026" : "03/20/2026");
+
+		// an external reset still clears them
+		await page.getByTestId("reset").click();
+		await expect.element(t.startInput).toHaveTextContent("mm/dd/yyyy");
+		await expect.element(t.endInput).toHaveTextContent("mm/dd/yyyy");
+	});
+}
+
+it("should keep working when the parent stores `undefined` after a segment is cleared", async () => {
+	const errors = await collectErrors(async () => {
+		const t = await setup({
+			value: { start: new CalendarDate(2026, 3, 10), end: new CalendarDate(2026, 3, 20) },
+			unsetIncomplete: true,
+		});
+
+		await t.end.day.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.end.value).toHaveTextContent("");
+		await expect.element(t.endInput).toHaveTextContent("03/dd/2026");
+
+		await userEvent.keyboard("15");
+		await expect.element(t.end.value).toHaveTextContent("2026-03-15");
+
+		// a reset right after a clear is still applied
+		await t.end.day.click();
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await userEvent.keyboard(kbd.BACKSPACE);
+		await expect.element(t.endInput).toHaveTextContent("03/dd/2026");
+		await page.getByTestId("reset").click();
+		await expect.element(t.startInput).toHaveTextContent("mm/dd/yyyy");
+		await expect.element(t.endInput).toHaveTextContent("mm/dd/yyyy");
+	});
+	expect(errors).toEqual([]);
 });

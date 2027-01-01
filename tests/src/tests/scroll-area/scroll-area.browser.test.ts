@@ -306,6 +306,50 @@ describe("ScrollArea", () => {
 		}
 	);
 
+	it.each(["contain", "none"])(
+		"should respect overscroll-behavior: %s for track wheel events",
+		async (behavior) => {
+			const t = await setup({
+				type: "always",
+				height: 100,
+				numParagraphs: 10,
+				wrapText: false,
+			});
+			const viewport = t.viewport.element() as HTMLElement;
+			await expectExists(t.getThumbX());
+			await expectExists(t.getThumbY());
+
+			function wheel(target: Element, deltaX: number, deltaY: number) {
+				const event = new WheelEvent("wheel", {
+					bubbles: true,
+					cancelable: true,
+					deltaX,
+					deltaY,
+				});
+				target.dispatchEvent(event);
+				return event.defaultPrevented;
+			}
+
+			const vertical = t.getScrollbarY().element();
+			const horizontal = t.getThumbX().element();
+
+			viewport.style.overscrollBehaviorY = behavior;
+			expect(wheel(vertical, -1, -60)).toBe(true);
+			expect(wheel(vertical, -60, -1)).toBe(false);
+			expect(wheel(vertical, -60, -60)).toBe(true);
+			expect(wheel(vertical, 0, -60)).toBe(true);
+			expect(wheel(horizontal, -60, -1)).toBe(false);
+
+			viewport.style.overscrollBehavior = `${behavior} auto`;
+			expect(wheel(horizontal, -60, -1)).toBe(true);
+			expect(wheel(horizontal, -1, -60)).toBe(false);
+			expect(wheel(horizontal, -60, -60)).toBe(true);
+			expect(wheel(horizontal, -60, 0)).toBe(true);
+			expect(wheel(horizontal, 0, -60)).toBe(false);
+			expect(wheel(vertical, -1, -60)).toBe(false);
+		}
+	);
+
 	it("should allow wheel scrolling", async () => {
 		if (navigator.userAgent.includes("WebKit")) {
 			expect(true);

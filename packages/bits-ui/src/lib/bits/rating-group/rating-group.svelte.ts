@@ -6,6 +6,7 @@ import {
 } from "svelte-toolbelt";
 import { Context } from "runed";
 import type {
+	BitsFocusEvent,
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	BitsPointerEvent,
@@ -225,6 +226,8 @@ export class RatingGroupRootState {
 
 	onkeydown(e: BitsKeyboardEvent): void {
 		if (this.opts.disabled.current || this.opts.readonly.current) return;
+		// leave browser and OS shortcuts alone, e.g. `Ctrl+1` or `Alt+ArrowLeft`
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		if (this.handlers[e.key]) {
 			e.preventDefault();
@@ -447,13 +450,26 @@ export class RatingGroupHiddenInputState {
 		() =>
 			({
 				name: this.root.opts.name.current,
-				value: this.root.opts.value.current,
+				// `required` only rejects an empty value, and `0` is not empty.
+				// When readonly, the user can't choose a rating, so don't block the form.
+				value:
+					this.root.opts.required.current &&
+					!this.root.opts.readonly.current &&
+					!this.root.hasValue
+						? ""
+						: this.root.opts.value.current,
 				required: this.root.opts.required.current,
 				disabled: this.root.opts.disabled.current,
+				onfocus: this.onfocus,
 			}) as const
 	);
 
 	constructor(root: RatingGroupRootState) {
 		this.root = root;
+		this.onfocus = this.onfocus.bind(this);
+	}
+
+	onfocus(_: BitsFocusEvent) {
+		this.root.opts.ref.current?.focus();
 	}
 }

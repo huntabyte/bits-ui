@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxWith } from "svelte-toolbelt";
 import { FocusScopeManager } from "./focus-scope-manager.js";
-import { FocusScope } from "./focus-scope.svelte.js";
+import { FocusScope } from "./use-focus-scope.svelte.js";
 
 function createScope() {
 	return new FocusScope({

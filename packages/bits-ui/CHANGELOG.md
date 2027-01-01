@@ -1,5 +1,131 @@
 # bits-ui
 
+## 2.24.5
+
+### Patch Changes
+
+- fix: treat `null` values as equal in internal array comparisons so identical checkbox/menu values containing `null` are not reported as changed ([#2404](https://github.com/huntabyte/bits-ui/pull/2404))
+
+- fix(DateField): reset typed seconds when the value updates, like the other segments ([#2410](https://github.com/huntabyte/bits-ui/pull/2410))
+
+- fix(PinInput): respect readonly when handling paste ([#2408](https://github.com/huntabyte/bits-ui/pull/2408))
+
+- fix(RangeCalendar, DateRangePicker): count calendar days for `minDays` and `maxDays` ([#2405](https://github.com/huntabyte/bits-ui/pull/2405))
+
+- fix(RatingGroup): don't change the rating or block the browser when a shortcut such as `Ctrl+1` is pressed ([#2409](https://github.com/huntabyte/bits-ui/pull/2409))
+
+- fix(ScrollArea): respect the viewport's `overscroll-behavior` when wheeling over a scrollbar ([#2402](https://github.com/huntabyte/bits-ui/pull/2402))
+
+- fix(Slider): keep values sorted when a thumb moves past several others ([#2406](https://github.com/huntabyte/bits-ui/pull/2406))
+
+## 2.24.4
+
+### Patch Changes
+
+- fix(DateField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2357](https://github.com/huntabyte/bits-ui/pull/2357))
+
+- fix(DateField): wrap the day arrow keys at the end of the typed month instead of the placeholder month ([#2375](https://github.com/huntabyte/bits-ui/pull/2375))
+
+- fix(DateField): only switch the day period to PM when `P` is pressed ([#2360](https://github.com/huntabyte/bits-ui/pull/2360))
+
+- fix(DateField): preserve February 29 when typing another leap year ([#2393](https://github.com/huntabyte/bits-ui/pull/2393))
+
+- fix(DateField, TimeField): disable the hidden input when the field is disabled ([#2371](https://github.com/huntabyte/bits-ui/pull/2371))
+
+- fix(DismissibleLayer): prevent a pen tap outside from also clicking what is behind the layer ([#2400](https://github.com/huntabyte/bits-ui/pull/2400))
+
+- fix(DismissibleLayer): don't close on a later click inside the layer after a touch or pen press outside that had no click ([#2403](https://github.com/huntabyte/bits-ui/pull/2403))
+
+- fix(DismissibleLayer): close on an outside touch tap when its `click` is default-prevented ([#2388](https://github.com/huntabyte/bits-ui/pull/2388))
+
+- fix(EscapeLayer): keep layers open when a child has already prevented the Escape keydown. Date and time field segments no longer prevent Escape, so pressing it in a segment still closes the surrounding layer ([#2397](https://github.com/huntabyte/bits-ui/pull/2397))
+
+- fix(TimeField, DateField): keep a day period chosen before every segment is filled ([#2366](https://github.com/huntabyte/bits-ui/pull/2366))
+
+- fix(PinInput): restore the input when non-matching text arrives without a `keydown` ([#2373](https://github.com/huntabyte/bits-ui/pull/2373))
+
+- fix(ContextMenu): tolerate finger jitter during a long press and swallow the click that follows it ([#2390](https://github.com/huntabyte/bits-ui/pull/2390))
+
+- fix(RangeCalendar, DateRangePicker): don't change the selected range when `readonly` is set ([#2376](https://github.com/huntabyte/bits-ui/pull/2376))
+
+- fix(DateRangeField, TimeRangeField, DateRangePicker): call `onValueChange` with an empty range when a segment is cleared ([#2389](https://github.com/huntabyte/bits-ui/pull/2389))
+
+- fix(RatingGroup): block form submission when `required` and no rating is chosen ([#2362](https://github.com/huntabyte/bits-ui/pull/2362))
+
+- fix: avoid declaration file collision between `focus-scope.svelte` and its rune module ([#2401](https://github.com/huntabyte/bits-ui/pull/2401))
+
+- fix(RadioGroup, Toolbar, ToggleGroup, Menubar): keep the group reachable with Tab when the item holding the tab stop is disabled ([#2369](https://github.com/huntabyte/bits-ui/pull/2369))
+
+- fix(Select, Combobox): keep the highlighted item in view when the content is scaled ([#2391](https://github.com/huntabyte/bits-ui/pull/2391))
+
+- fix(Select, Combobox): don't select an item on a right or middle click ([#2364](https://github.com/huntabyte/bits-ui/pull/2364))
+
+- fix(Select): don't select an item when a press on a scroll button ends on it after the button unmounts ([#2387](https://github.com/huntabyte/bits-ui/pull/2387))
+
+- fix(Select, Combobox): update scroll buttons when the viewport resizes after opening ([#2394](https://github.com/huntabyte/bits-ui/pull/2394))
+
+- fix(Slider): end the drag when an element under the pointer stops `pointerup` from bubbling ([#2378](https://github.com/huntabyte/bits-ui/pull/2378))
+
+- fix(Select, Combobox): scroll to the selected item when force-mounted static content opens ([#2392](https://github.com/huntabyte/bits-ui/pull/2392))
+
+- fix(Tabs): keep the tab list reachable by keyboard when the selected trigger is disabled ([#2368](https://github.com/huntabyte/bits-ui/pull/2368))
+
+- fix(TimeField): handle typing and deleting from Android keyboards that send input through `beforeinput` ([#2358](https://github.com/huntabyte/bits-ui/pull/2358))
+
+- fix(Select, Combobox, DropdownMenu): don't close again right after a tap on the trigger opens them in older Chromium versions on Android ([#2403](https://github.com/huntabyte/bits-ui/pull/2403))
+
+## 2.24.3
+
+### Patch Changes
+
+- fix(ContextMenu): keep the parent menu open when right-clicking a nested trigger ([#2354](https://github.com/huntabyte/bits-ui/pull/2354))
+
+- fix(Select): ignore non-character keys such as `Shift` in the closed trigger's typeahead ([#2355](https://github.com/huntabyte/bits-ui/pull/2355))
+
+## 2.24.2
+
+### Patch Changes
+
+- Reset Command selection when its selected item is removed, selecting a remaining enabled item or clearing the active descendant when none remain. ([#2340](https://github.com/huntabyte/bits-ui/pull/2340))
+
+- fix(Command): keep `aria-activedescendant` on the selected item when its value moves to a different element ([#2346](https://github.com/huntabyte/bits-ui/pull/2346))
+
+- fix(Select, Combobox): prevent keyboard selection of disabled items, whether highlighted by hover or disabled while highlighted ([#2344](https://github.com/huntabyte/bits-ui/pull/2344))
+
+- fix(Select, Combobox): prevent the tap that selects an item on iOS from also clicking the element behind it ([#2348](https://github.com/huntabyte/bits-ui/pull/2348))
+
+- fix(Popover, Menu, Menubar): anchor floating content to triggers that mount after the root, and fall back to a remaining trigger when one unmounts ([#2350](https://github.com/huntabyte/bits-ui/pull/2350))
+
+- fix(Select, Combobox): set `aria-disabled` on disabled items ([#2352](https://github.com/huntabyte/bits-ui/pull/2352))
+
+## 2.24.1
+
+### Patch Changes
+
+- fix(Avatar): recheck replacement sources and show the fallback if they fail to load ([#2339](https://github.com/huntabyte/bits-ui/pull/2339))
+
+- fix(Calendar, RangeCalendar): respect a user-supplied `aria-label` on `NextButton` and `PrevButton` ([#2334](https://github.com/huntabyte/bits-ui/pull/2334))
+
+- fix(Combobox): require a selection before submitting a required multiple combobox ([#2336](https://github.com/huntabyte/bits-ui/pull/2336))
+
+- fix(FocusScope): keep a parent scope's focus trap active while a non-trapping scope (e.g. a `Popover` with `trapFocus={false}`, menu, or tooltip) is open inside it ([#2331](https://github.com/huntabyte/bits-ui/pull/2331))
+
+- fix(Menu): use `textValue` for typeahead on `Item`, `CheckboxItem`, `RadioItem` and `SubTrigger` (it was ignored and typeahead always matched the text content) ([#2333](https://github.com/huntabyte/bits-ui/pull/2333))
+
+- fix(Pagination): expose `{ start: 0, end: 0 }` as the range when `count` is `0` ([#2337](https://github.com/huntabyte/bits-ui/pull/2337))
+
+- fix(Pagination): skip disabled buttons when moving focus with the keyboard ([#2329](https://github.com/huntabyte/bits-ui/pull/2329))
+
+- fix(Pagination): apply `disabled` to `Pagination.Page` so disabled pages can't be focused, selected with Enter/Space, or reached with arrow keys ([#2330](https://github.com/huntabyte/bits-ui/pull/2330))
+
+- fix(Pagination): honor custom `aria-label` values on page buttons ([#2332](https://github.com/huntabyte/bits-ui/pull/2332))
+
+- fix(TimeRangeField, DateRangeField): reset partially entered segments when `value` is set to `{ start: undefined, end: undefined }` ([#2326](https://github.com/huntabyte/bits-ui/pull/2326))
+
+- fix(Slider): start steps at `min` and keep them within `max` when `min`, `max`, and `step` are short decimals ([#2321](https://github.com/huntabyte/bits-ui/pull/2321))
+
+- fix(TimeField): clear the bound value when a segment is cleared with Backspace instead of keeping the last complete time ([#2327](https://github.com/huntabyte/bits-ui/pull/2327))
+
 ## 2.24.0
 
 ### Minor Changes

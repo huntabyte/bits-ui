@@ -1386,3 +1386,17 @@ it("should fall back to the item's text content for typeahead without `textValue
 	await userEvent.keyboard("d");
 	await expect.element(page.getByTestId("date")).toHaveFocus();
 });
+
+// Chromium 133 reports 0 for a tap whose pointer events were default-prevented
+it.each([1, 0])("should not toggle again on a tap's click with detail %i", async (detail) => {
+	const onOpenChange = vi.fn();
+	const t = await setup({ onOpenChange });
+	const init = { bubbles: true, cancelable: true, pointerType: "touch" };
+	for (const type of ["pointerdown", "pointerup"]) {
+		t.trigger.element().dispatchEvent(new PointerEvent(type, init));
+	}
+	t.trigger.element().dispatchEvent(new PointerEvent("click", { ...init, detail }));
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await expectExists(t.getContent());
+	expect(onOpenChange).toHaveBeenCalledTimes(1);
+});

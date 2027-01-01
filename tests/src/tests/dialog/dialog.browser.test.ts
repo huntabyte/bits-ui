@@ -12,6 +12,7 @@ import {
 	observeTransitionAttrs,
 	waitForDismissibleLayer,
 } from "../browser-utils";
+import DialogEscapeTest from "./dialog-escape-test.svelte";
 import DialogForceMountTest from "./dialog-force-mount-test.svelte";
 import DialogIntegrationTest from "./dialog-integration-test.svelte";
 import DialogTooltipTest from "./dialog-tooltip-test.svelte";
@@ -107,6 +108,22 @@ describe("Open/Close Behavior", () => {
 		await userEvent.keyboard(kbd.ESCAPE);
 		await expectNotExists(page.getByTestId("content"));
 		await expect.element(page.getByTestId("trigger")).toHaveFocus();
+	});
+
+	it("should stay open when a child prevents Escape", async () => {
+		const onEscapeKeydown = vi.fn();
+		await open({ contentProps: { onEscapeKeydown } });
+		const button = page.getByTestId("open-focus-override").element() as HTMLElement;
+		button.focus();
+		button.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+
+		await userEvent.keyboard(kbd.ESCAPE);
+		expect(onEscapeKeydown).not.toHaveBeenCalled();
+		await expectExists(page.getByTestId("content"));
+
+		await userEvent.keyboard(kbd.ESCAPE);
+		expect(onEscapeKeydown).toHaveBeenCalledTimes(1);
+		await expectNotExists(page.getByTestId("content"));
 	});
 
 	it("should close when the overlay is clicked", async () => {
@@ -536,6 +553,101 @@ it("should respect the the `escapeKeydownBehavior: 'ignore'` prop", async () => 
 	await userEvent.keyboard(kbd.ESCAPE);
 	await expectExists(page.getByTestId("content"));
 	await expect.element(page.getByTestId("trigger")).not.toHaveFocus();
+});
+
+describe("Escape handled inside the content", () => {
+	// https://github.com/huntabyte/bits-ui/issues/2396
+	it.each([
+		{ escapeKeydownBehavior: "close", closes: true },
+		{ escapeKeydownBehavior: "defer-otherwise-close", closes: true },
+		{ escapeKeydownBehavior: "defer-otherwise-ignore", closes: false },
+		{ escapeKeydownBehavior: "ignore", closes: false },
+	] as const)(
+		"should not handle a prevented `Escape` with `escapeKeydownBehavior: '$escapeKeydownBehavior'`",
+		async ({ escapeKeydownBehavior, closes }) => {
+			const onEscapeKeydown = vi.fn();
+			await open(
+				{ contentProps: { escapeKeydownBehavior, onEscapeKeydown } },
+				DialogEscapeTest
+			);
+			await page.getByTestId("autocomplete").click();
+
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("suggestions"));
+			await expectExists(page.getByTestId("content"));
+			expect(onEscapeKeydown).not.toHaveBeenCalled();
+
+			await userEvent.keyboard(kbd.ESCAPE);
+			if (closes) await expectNotExists(page.getByTestId("content"));
+			else await expectExists(page.getByTestId("content"));
+			expect(onEscapeKeydown).toHaveBeenCalledTimes(closes ? 1 : 0);
+		}
+	);
+
+	it.each([
+		"date-month",
+		"date-year",
+		"date-hour",
+		"date-dayPeriod",
+		"date-timeZoneName",
+		"time-hour",
+		"time-dayPeriod",
+		"time-timeZoneName",
+	])("should close when `Escape` is pressed in the %s segment", async (segment) => {
+		await open({}, DialogEscapeTest);
+		const el = page.getByTestId(segment);
+		(el.element() as HTMLElement).focus();
+		await expect.element(el).toHaveFocus();
+		await userEvent.keyboard(kbd.ESCAPE);
+		await expectNotExists(page.getByTestId("content"));
+	});
+
+	it.each(["select", "popover"])(
+		"should close only a nested %s, then the dialog",
+		async (nested) => {
+			await open({}, DialogEscapeTest);
+			await page.getByTestId(`${nested}-trigger`).click();
+			await expectExists(page.getByTestId(`${nested}-content`));
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId(`${nested}-content`));
+			await expectExists(page.getByTestId("content"));
+			await userEvent.keyboard(kbd.ESCAPE);
+			await expectNotExists(page.getByTestId("content"));
+		}
+	);
+
+	it.each([
+		{ inner: "ignore", outer: "close", innerOpen: true, outerOpen: true },
+		{ inner: "defer-otherwise-close", outer: "close", innerOpen: false, outerOpen: false },
+		{ inner: "defer-otherwise-ignore", outer: "close", innerOpen: false, outerOpen: false },
+		{
+			inner: "defer-otherwise-close",
+			outer: "defer-otherwise-close",
+			innerOpen: false,
+			outerOpen: false,
+		},
+	] as const)(
+		"should respect a nested `$inner` layer inside a `$outer` layer",
+		async ({ inner, outer, innerOpen, outerOpen }) => {
+			await open(
+				{
+					contentProps: { escapeKeydownBehavior: outer },
+					popoverContentProps: { escapeKeydownBehavior: inner },
+				} as DialogTestProps,
+				DialogEscapeTest
+			);
+			await page.getByTestId("popover-trigger").click();
+			await expectExists(page.getByTestId("popover-content"));
+			await userEvent.keyboard(kbd.ESCAPE);
+			for (const [id, isOpen] of [
+				["popover-content", innerOpen],
+				["content", outerOpen],
+			] as const) {
+				if (isOpen) await expectExists(page.getByTestId(id));
+				else await expectNotExists(page.getByTestId(id));
+			}
+		}
+	);
 });
 
 describe("ARIA Attributes", () => {

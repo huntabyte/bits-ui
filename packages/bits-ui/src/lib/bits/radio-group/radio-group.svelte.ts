@@ -174,7 +174,6 @@ export class RadioGroupItemState {
 		watch([() => this.opts.value.current, () => this.root.opts.value.current], () => {
 			if (this.opts.value.current === this.root.opts.value.current) {
 				this.root.rovingFocusGroup.setCurrentTabStopId(this.opts.id.current);
-				this.#tabIndex = 0;
 			}
 		});
 

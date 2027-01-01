@@ -21,6 +21,7 @@ import PopoverHiddenTriggerTabsTest from "./popover-hidden-trigger-tabs-test.sve
 import PopoverScrollJitterTest from "./popover-scroll-jitter-test.svelte";
 import PopoverHideWhenDetachedTest from "./popover-hide-when-detached-test.svelte";
 import PopoverEditorToolbarTest from "./popover-editor-toolbar-test.svelte";
+import PopoverLateTriggerTest from "./popover-late-trigger-test.svelte";
 
 const kbd = getTestKbd();
 
@@ -452,6 +453,48 @@ it("should restore focus to the trigger that opened the popover", async () => {
 	await expectExists(page.getByTestId("content"));
 	await userEvent.keyboard(kbd.ESCAPE);
 	await expect.element(page.getByTestId("trigger-3")).toHaveFocus();
+});
+
+describe("triggers that mount after the root", () => {
+	async function expectAnchoredTo(triggerId: string) {
+		const trigger = page.getByTestId(triggerId);
+		await trigger.click();
+		const content = page.getByTestId("content");
+		await expectExists(content);
+		await expect
+			.poll(() => {
+				const t = (trigger.element() as HTMLElement).getBoundingClientRect();
+				const c = (content.element() as HTMLElement).getBoundingClientRect();
+				return Math.abs(c.top - t.bottom) < 20 && Math.abs(c.left - t.left) < 100;
+			})
+			.toBe(true);
+		await userEvent.keyboard(kbd.ESCAPE);
+		await expectNotExists(content);
+	}
+
+	it("should anchor the content to a trigger mounted after the root", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await expectAnchoredTo("trigger-1");
+	});
+
+	it("should anchor the content to a trigger that remounts", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-first").click();
+		await expectAnchoredTo("trigger-1");
+	});
+
+	it("should keep anchoring to the first trigger after a second is added and removed", async () => {
+		await render(PopoverLateTriggerTest);
+		await page.getByTestId("toggle-first").click();
+		await page.getByTestId("toggle-second").click();
+		await expectAnchoredTo("trigger-2");
+		await page.getByTestId("toggle-second").click();
+		await expectNotExists(page.getByTestId("trigger-2"));
+		await expectAnchoredTo("trigger-1");
+	});
 });
 
 it("should render overlay when popover is open", async () => {

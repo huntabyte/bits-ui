@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import {
 	Time,
@@ -762,6 +762,14 @@ it("should render a hidden input if the `name` prop is passed", async () => {
 	await expect.element(t.getHiddenInput()).toHaveAttribute("aria-hidden", "true");
 });
 
+it("should disable the hidden input when the `disabled` prop is set to true", async () => {
+	const t = await setup({
+		name: "time-field",
+		disabled: true,
+	});
+	await expect.element(t.getHiddenInput()).toBeDisabled();
+});
+
 it("should not render a hidden input if the name prop isn't passed", async () => {
 	const t = await setup();
 	await expect.element(t.getHiddenInput()).toBeNull();
@@ -1046,6 +1054,59 @@ it("should not adjust the hour when the day period is changed", async () => {
 	await expect.element(t.getHour()).toMatchTextContent(TIME_PLACEHOLDER);
 });
 
+it("should keep a day period chosen before the minutes are typed", async () => {
+	const t = await setup();
+
+	await t.getHour().click();
+	await userEvent.keyboard("{0}{2}");
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.p);
+	await t.getMinute().click();
+	await userEvent.keyboard("{4}{5}");
+
+	await expect.element(t.getHour()).toHaveTextContent("02");
+	await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+	await expect.element(t.value).toHaveTextContent("14:45:00");
+
+	// a later edit must not fall back to the hour as it was before the day period changed
+	await t.getMinute().click();
+	await userEvent.keyboard("{1}{5}");
+	await expect.element(t.value).toHaveTextContent("14:15:00");
+});
+
+it("should keep a day period toggled while the minutes of an existing value are empty", async () => {
+	const t = await setup({ value: new Time(14, 45) });
+
+	await t.getMinute().click();
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await userEvent.keyboard(kbd.BACKSPACE);
+	await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.ARROW_UP);
+	await t.getMinute().click();
+	await userEvent.keyboard("{3}{0}");
+
+	await expect.element(t.getDayPeriod()).toHaveTextContent("AM");
+	await expect.element(t.value).toHaveTextContent("02:30:00");
+});
+
+it("should switch 12 between noon and midnight while the minutes are empty", async () => {
+	const t = await setup();
+
+	await t.getHour().click();
+	await userEvent.keyboard("{1}{2}");
+	await t.getDayPeriod().click();
+	await userEvent.keyboard(kbd.p);
+	await userEvent.keyboard(kbd.a);
+	await expect.element(t.getHour()).toHaveTextContent("12");
+	await userEvent.keyboard(kbd.p);
+	await t.getMinute().click();
+	await userEvent.keyboard("{4}{5}");
+
+	await expect.element(t.getHour()).toHaveTextContent("12");
+	await expect.element(t.value).toHaveTextContent("12:45:00");
+});
+
 function thisTimeZone(date: string): string {
 	const timezone =
 		Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
@@ -1066,4 +1127,65 @@ it("should fall back to the default placeholder when spread props are reassigned
 	expect(errors).toEqual([]);
 	await expect.element(page.getByTestId("hour")).toMatchTextContent("––");
 	await expect.element(page.getByTestId("minute")).toMatchTextContent("––");
+});
+
+describe("android keyboard input", () => {
+	// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+	// character in `beforeinput`. Deletions and composition still edit the DOM even
+	// when `beforeinput` is cancelled, followed by an `input` event.
+	function androidInput(inputType: string, data: string | null, appliedText?: string) {
+		const el = document.activeElement as HTMLElement;
+		el.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", bubbles: true }));
+		const beforeInput = new InputEvent("beforeinput", {
+			inputType,
+			data,
+			bubbles: true,
+			cancelable: inputType !== "insertCompositionText",
+		});
+		el.dispatchEvent(beforeInput);
+		if (appliedText !== undefined) {
+			const text = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+			text!.nodeValue = appliedText;
+			el.dispatchEvent(new InputEvent("input", { inputType, data, bubbles: true }));
+		}
+		return beforeInput;
+	}
+
+	it("should enter a time typed with `beforeinput` events", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getHour().click();
+		for (const digit of "1145") {
+			expect(androidInput("insertText", digit).defaultPrevented).toBe(true);
+		}
+
+		await expect.element(t.getHour()).toMatchTextContent("11");
+		await expect.element(t.getMinute()).toMatchTextContent("45");
+		await expect.element(t.value).toMatchTextContent("2024-08-02T11:45");
+	});
+
+	it("should keep the segment text in sync when a deletion edits the DOM", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getMinute().click();
+		androidInput("deleteContentBackward", null, "");
+		await expect.element(t.getMinute()).toHaveTextContent("03");
+
+		androidInput("deleteContentBackward", null, "");
+		await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+
+		androidInput("deleteContentBackward", null, "–");
+		await expect.element(t.getHour()).toHaveFocus();
+		await expect.element(t.getMinute()).toHaveTextContent(TIME_PLACEHOLDER);
+	});
+
+	it("should set the day period from a composed letter", async () => {
+		const t = await setup({ value: new CalendarDateTime(2024, 8, 2, 9, 30) });
+
+		await t.getDayPeriod().click();
+		androidInput("insertCompositionText", "P", "PAM");
+
+		await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+		await expect.element(t.value).toMatchTextContent("2024-08-02T21:30");
+	});
 });

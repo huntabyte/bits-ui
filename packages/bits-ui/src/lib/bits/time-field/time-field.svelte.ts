@@ -9,11 +9,10 @@ import {
 	type WritableBoxedValues,
 	simpleBox,
 } from "svelte-toolbelt";
-import { onMount, untrack } from "svelte";
+import { flushSync, onMount, untrack } from "svelte";
 import { Context, watch } from "runed";
 import type {
 	BitsFocusEvent,
-	BitsInputEvent,
 	BitsKeyboardEvent,
 	BitsMouseEvent,
 	RefAttachment,
@@ -65,6 +64,7 @@ import {
 	get24HourValueFromTypedHour,
 	getDefaultHourCycle,
 	getTypedHourFrom24HourValue,
+	setDayPeriodOfHour,
 	isAcceptableSegmentKey,
 } from "#lib/internal/date-time/field/helpers.js";
 import type { TimeRangeFieldRootState } from "../time-range-field/time-range-field.svelte.js";
@@ -195,6 +195,8 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 	});
 	readonly rangeRoot: TimeRangeFieldRootState<T> | undefined = undefined;
 	domContext = new DOMContext(() => null);
+	#segmentBeforeInput: { node: HTMLElement; children: [ChildNode, string | null][] } | null =
+		null;
 
 	constructor(props: TimeFieldRootStateOpts<T>, rangeRoot?: TimeRangeFieldRootState<T>) {
 		this.rangeRoot = rangeRoot;
@@ -499,6 +501,38 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 		style: {
 			caretColor: "transparent",
 		},
+		onbeforeinput: (e: InputEvent) => {
+			e.preventDefault();
+			const node = e.currentTarget as HTMLElement;
+			// Android keyboards send `keydown` with an "Unidentified" key and deliver the
+			// typed text here, so we replay it as keydowns for the segment to handle.
+			const keys =
+				e.inputType === "deleteContentBackward" ? [kbd.BACKSPACE] : Array.from(e.data ?? "");
+			for (const key of keys) {
+				if (!this.domContext.isActiveElement(node)) break;
+				node.dispatchEvent(
+					new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+				);
+			}
+			flushSync();
+			this.#segmentBeforeInput = {
+				node,
+				children: Array.from(node.childNodes, (child) => [child, child.nodeValue]),
+			};
+		},
+		oninput: (e: Event) => {
+			// some edits (composition, Android deletions) can't be cancelled, so we put back
+			// the segment's content as it was after the replayed keydown
+			const prev = this.#segmentBeforeInput;
+			this.#segmentBeforeInput = null;
+			if (!prev || prev.node !== e.currentTarget) return;
+			prev.node.replaceChildren(
+				...prev.children.map(([child, value]) => {
+					child.nodeValue = value;
+					return child;
+				})
+			);
+		},
 	};
 
 	#getLabelledBy(segmentId: string) {
@@ -517,18 +551,10 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 		if (part === "dayPeriod") {
 			const next = cb(prev[part]) as TimeSegmentObj["dayPeriod"];
 			this.states.dayPeriod.updating = next;
-			const value = this.value.current;
-			if (value && "hour" in value) {
-				const trueHour = value.hour;
-				if (next === "AM") {
-					if (trueHour >= 12) {
-						prev.hour = `${trueHour - 12}`;
-					}
-				} else if (next === "PM") {
-					if (trueHour < 12) {
-						prev.hour = `${trueHour + 12}`;
-					}
-				}
+			// move the hour with the day period even while other segments are still empty
+			if (prev.hour !== null && next !== null) {
+				prev.hour = setDayPeriodOfHour(prev.hour, next);
+				this.states.hour.updating = prev.hour;
 			}
 			newSegmentValues = { ...prev, [part]: next };
 		} else if (part === "hour") {
@@ -702,6 +728,7 @@ export class TimeFieldHiddenInputState {
 				name: this.root.name,
 				value: this.isoValue,
 				required: this.root.required.current,
+				disabled: this.root.disabled.current,
 			}) as const
 	);
 }
@@ -783,7 +810,7 @@ abstract class BaseTimeSegmentState {
 		const placeholder = this.root.value.current ?? this.root.placeholder.current;
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableSegmentKey(e.key)) return;
 
 		if (isArrowUp(e.key)) {
@@ -1082,30 +1109,12 @@ class TimeFieldDayPeriodSegmentState {
 		this.#announcer = this.root.announcer;
 		this.attachment = attachRef(opts.ref, (v) => (this.root.dayPeriodNode = v));
 		this.onkeydown = this.onkeydown.bind(this);
-		this.onbeforeinput = this.onbeforeinput.bind(this);
-	}
-
-	onbeforeinput(e: BitsInputEvent) {
-		if (this.root.disabled.current) return;
-
-		const data = typeof e.data === "string" ? e.data.trim().toLowerCase() : "";
-		if (!data) return;
-
-		e.preventDefault();
-
-		if (data === "a" || data === "p") {
-			this.root.updateSegment("dayPeriod", () => {
-				const next = data === "a" ? "AM" : "PM";
-				this.#announcer.announce(next);
-				return next;
-			});
-		}
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || this.root.disabled.current) return;
 
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (!isAcceptableDayPeriodKey(e.key)) return;
 
 		if (isArrowUp(e.key) || isArrowDown(e.key)) {
@@ -1163,7 +1172,6 @@ class TimeFieldDayPeriodSegmentState {
 			"aria-valuenow": valueNow,
 			"aria-valuetext": valueText,
 			onkeydown: this.onkeydown,
-			onbeforeinput: this.onbeforeinput,
 			onclick: this.root.handleSegmentClick,
 			...this.root.getBaseSegmentAttrs("dayPeriod", this.opts.id.current),
 			...this.attachment,
@@ -1208,7 +1216,7 @@ class TimeFieldTimeZoneSegmentState {
 	}
 
 	onkeydown(e: BitsKeyboardEvent) {
-		if (e.key !== kbd.TAB) e.preventDefault();
+		if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE) e.preventDefault();
 		if (this.root.disabled.current) return;
 		if (isSegmentNavigationKey(e.key)) {
 			handleTimeSegmentNavigation(e, this.root.getFieldNode());

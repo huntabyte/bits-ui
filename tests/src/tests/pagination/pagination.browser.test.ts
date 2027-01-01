@@ -64,6 +64,13 @@ it("should display the correct range of items being displayed", async () => {
 	await expect.element(page.getByTestId("range-end")).toMatchTextContent("20");
 });
 
+it("should expose an empty item range when there are no items", async () => {
+	await setup({ count: 0 });
+
+	await expect.element(page.getByTestId("range-start")).toHaveTextContent("0");
+	await expect.element(page.getByTestId("range-end")).toHaveTextContent("0");
+});
+
 it.each([
 	[kbd.ARROW_RIGHT, 1, "next-button"],
 	[kbd.HOME, 1, "next-button"],
