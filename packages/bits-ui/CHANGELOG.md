@@ -1,5 +1,19 @@
 # bits-ui
 
+## 2.24.6
+
+### Patch Changes
+
+- fix(TimeField, DateField): stop treating PM times as AM in locales that don't write the day period as "PM" ([#2422](https://github.com/huntabyte/bits-ui/pull/2422))
+
+- fix(Calendar, RangeCalendar): make the left and right arrow keys follow the layout in RTL ([#2415](https://github.com/huntabyte/bits-ui/pull/2415))
+
+- fix(Slider): center `Slider.TickLabel` and `Slider.ThumbLabel` on their tick and thumb in RTL and vertical sliders ([#2412](https://github.com/huntabyte/bits-ui/pull/2412))
+
+- fix(Slider): set `data-selected` on `Slider.Tick` when the slider's `type` is `"multiple"` ([#2413](https://github.com/huntabyte/bits-ui/pull/2413))
+
+- fix(Slider): stop dragging when the pointer is released while the slider is disabled ([#2416](https://github.com/huntabyte/bits-ui/pull/2416))
+
 ## 2.24.5
 
 ### Patch Changes
