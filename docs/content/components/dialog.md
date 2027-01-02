@@ -328,6 +328,20 @@ Enabling body scroll may affect user focus and accessibility. Use this option ju
 
 </Callout>
 
+#### Fixed Elements
+
+When a Dialog opens and the page scrollbar disappears, elements with `position: fixed` can move sideways. `body` then has the scrollbar width in `--scrollbar-width`. Give a fixed header or right-anchored button a right margin of that width to keep it in place:
+
+```css title="app.css"
+.site-header {
+  position: fixed;
+  inset-inline: 0;
+  margin-right: var(--scrollbar-width, 0px);
+}
+```
+
+Use `inset-inline: 0` on a full-width header. With `width: 100%`, it still moves.
+
 ### Escape Key Handling
 
 By default, pressing the `Escape` key closes an open Dialog. Bits UI provides two methods to customize this behavior.
