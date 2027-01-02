@@ -40,6 +40,7 @@
 		disableDaysOutsideMonth = true,
 		initialFocus = false,
 		maxDays,
+		announcements,
 		monthFormat = "long",
 		yearFormat = "numeric",
 		...restProps
@@ -123,6 +124,7 @@
 			}
 		),
 		type: boxWith(() => type),
+		announcements: boxWith(() => announcements),
 		monthFormat: boxWith(() => monthFormat),
 		yearFormat: boxWith(() => yearFormat),
 		defaultPlaceholder,

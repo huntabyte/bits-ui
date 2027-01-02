@@ -15,6 +15,7 @@ import type {
 	CalendarYearSelectPropsWithoutHTML,
 } from "bits-ui";
 import {
+	CalendarAnnouncementsProp,
 	CalendarMonthFormatProp,
 	CalendarMonthSelectChildrenSnippetProps,
 	CalendarMonthSelectChildSnippetProps,
@@ -43,6 +44,7 @@ import {
 	defineEnumProp,
 	defineFunctionProp,
 	defineNumberProp,
+	defineObjectProp,
 	defineSimpleDataAttr,
 	defineStringProp,
 	defineSimplePropSchema,
@@ -195,6 +197,12 @@ export const root = defineComponentApiSchema<CalendarRootPropsWithoutHTML>({
 		maxDays: defineNumberProp({
 			description:
 				"The maximum number of days that can be selected when the calendar is `'multiple'` type.",
+		}),
+		announcements: defineObjectProp({
+			definition: CalendarAnnouncementsProp,
+			description:
+				"Custom screen reader announcements, used to localize the default English messages. `selectedRange` is only used by `RangeCalendar`.",
+			stringDefinition: `{ selected?: (formatted: string, value: DateValue) => string; selectedRange?: (start: string, end: string) => string; cleared?: () => string }`,
 		}),
 		monthFormat: defineUnionProp({
 			options: ["short", "long", "narrow", "numeric", "2-digit", "(month: number) => string"],

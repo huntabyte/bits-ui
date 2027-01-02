@@ -24,6 +24,7 @@ import type {
 	WithRefOpts,
 } from "#lib/internal/types.js";
 import { useId } from "#lib/internal/use-id.js";
+import type { CalendarAnnouncements } from "./types.js";
 import type { DateMatcher, Month } from "#lib/shared/index.js";
 import { type Announcer, getAnnouncer } from "#lib/internal/date-time/announcer.js";
 import { type Formatter, createFormatter } from "#lib/internal/date-time/formatter.js";
@@ -82,6 +83,7 @@ interface CalendarRootStateOpts
 			 * is selected. It is not intended to be used by the user.
 			 */
 			onDateSelect?: () => void;
+			announcements?: CalendarAnnouncements | undefined;
 			monthFormat: Intl.DateTimeFormatOptions["month"] | ((month: number) => string);
 			yearFormat: Intl.DateTimeFormatOptions["year"] | ((year: number) => string);
 		}> {
@@ -460,10 +462,16 @@ export class CalendarRootState {
 		} else if (!Array.isArray(prev)) {
 			const next = this.handleSingleUpdate(prev, date);
 			if (!next) {
-				this.announcer.announce("Selected date is now empty.", "polite", 5000);
-			} else {
 				this.announcer.announce(
-					`Selected Date: ${this.formatter.selectedDate(next, false)}`,
+					this.opts.announcements?.current?.cleared?.() ?? "Selected date is now empty.",
+					"polite",
+					5000
+				);
+			} else {
+				const formatted = this.formatter.selectedDate(next, false);
+				this.announcer.announce(
+					this.opts.announcements?.current?.selected?.(formatted, next) ??
+						`Selected Date: ${formatted}`,
 					"polite"
 				);
 			}

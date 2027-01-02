@@ -19,6 +19,15 @@ export type CalendarRootSnippetProps = {
 	weekdays: string[];
 };
 
+export type CalendarAnnouncements = {
+	/** Announced when a date is selected. `formatted` is the date formatted for `locale`. */
+	selected?: (formatted: string, value: DateValue) => string;
+	/** Announced when a range is selected (`RangeCalendar` only). */
+	selectedRange?: (start: string, end: string) => string;
+	/** Announced when the selection is cleared. */
+	cleared?: () => string;
+};
+
 type CalendarBaseRootPropsWithoutHTML = {
 	/**
 	 * The placeholder date, used to control the view of the
@@ -205,6 +214,12 @@ type CalendarBaseRootPropsWithoutHTML = {
 	 * @default undefined
 	 */
 	maxDays?: number;
+
+	/**
+	 * Custom screen reader announcements for selection changes. Use it to localize the
+	 * default English messages.
+	 */
+	announcements?: CalendarAnnouncements;
 
 	/**
 	 * The format of the month names in the calendar.

@@ -61,6 +61,7 @@ export const root = defineComponentApiSchema<RangeCalendarRootPropsWithoutHTML>(
 				"Whether to automatically reset the range if any date within the selected range becomes disabled.",
 			default: false,
 		}),
+		announcements: calendarRoot.props!.announcements,
 		monthFormat: calendarRoot.props!.monthFormat,
 		yearFormat: calendarRoot.props!.yearFormat,
 		child: calendarRoot.props!.child,

@@ -41,6 +41,7 @@
 		onStartValueChange = noop,
 		onEndValueChange = noop,
 		excludeDisabled = false,
+		announcements,
 		monthFormat = "long",
 		yearFormat = "numeric",
 		...restProps
@@ -139,6 +140,7 @@
 				onEndValueChange(v);
 			}
 		),
+		announcements: boxWith(() => announcements),
 		monthFormat: boxWith(() => monthFormat),
 		yearFormat: boxWith(() => yearFormat),
 		defaultPlaceholder,

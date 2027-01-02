@@ -1260,3 +1260,28 @@ describe("Spread Props", () => {
 		}
 	);
 });
+
+describe("announcements", () => {
+	const getAnnouncement = () =>
+		document.querySelector("[data-bits-announcer] [aria-live='polite']")?.textContent ?? "";
+
+	it("should announce the default English text without `announcements`", async () => {
+		await setup({ value: calendarDate });
+		await page.getByTestId("date-1-21").click();
+		await expect.poll(getAnnouncement).toContain("Selected Date: ");
+	});
+
+	it("should announce custom text when selecting and clearing", async () => {
+		await setup({
+			value: calendarDate,
+			announcements: {
+				selected: (formatted) => `Gekozen: ${formatted}`,
+				cleared: () => "Selectie gewist",
+			},
+		});
+		await page.getByTestId("date-1-21").click();
+		await expect.poll(getAnnouncement).toContain("Gekozen: ");
+		await page.getByTestId("date-1-21").click();
+		await expect.poll(getAnnouncement).toContain("Selectie gewist");
+	});
+});
