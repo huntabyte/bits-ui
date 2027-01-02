@@ -1335,9 +1335,9 @@ describe("layout changes", () => {
 	);
 });
 
-describe("pointer release (#2377)", () => {
+describe("pointer release", () => {
 	type OnValueCommit = (value: number | number[]) => void;
-	it.each([
+	const sliders = [
 		{
 			type: "single",
 			setup: (onValueCommit: OnValueCommit) =>
@@ -1348,7 +1348,9 @@ describe("pointer release (#2377)", () => {
 			setup: (onValueCommit: OnValueCommit) =>
 				render(SliderMultiTest, { value: [50], onValueCommit }),
 		},
-	])("ends the $type drag when an element stops pointerup from bubbling", async ({ setup }) => {
+	];
+
+	it.each(sliders)("ends the $type drag on a stopped pointerup (#2377)", async ({ setup }) => {
 		const onValueCommit = vi.fn<OnValueCommit>();
 		await setup(onValueCommit);
 		const root = page.getByTestId("root").element() as HTMLElement;
@@ -1373,5 +1375,31 @@ describe("pointer release (#2377)", () => {
 		} finally {
 			panel.remove();
 		}
+	});
+
+	it.each(sliders)("ends the $type drag when released while disabled", async ({ setup }) => {
+		const onValueCommit = vi.fn<OnValueCommit>();
+		const view = await setup(onValueCommit);
+		const root = page.getByTestId("root").element() as HTMLElement;
+		Object.assign(root.style, { display: "flex", width: "200px" });
+		const { left, width } = root.getBoundingClientRect();
+		const thumb = page.getByTestId("thumb");
+		root.dispatchEvent(
+			new PointerEvent("pointerdown", {
+				bubbles: true,
+				clientX: left + width / 2,
+				buttons: 1,
+			})
+		);
+		await expect.element(thumb).toHaveAttribute("data-active");
+
+		await view.rerender({ disabled: true });
+		document.dispatchEvent(new PointerEvent("pointerup"));
+		await view.rerender({ disabled: false });
+		document.dispatchEvent(new PointerEvent("pointermove", { clientX: left }));
+
+		await expect.element(thumb).toHaveAttribute("aria-valuenow", "50");
+		expect(thumb.element()).not.toHaveAttribute("data-active");
+		expect(onValueCommit).not.toHaveBeenCalled();
 	});
 });
