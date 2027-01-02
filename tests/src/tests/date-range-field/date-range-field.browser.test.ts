@@ -192,6 +192,23 @@ it("should navigate between the fields - right to left", async () => {
 	}
 });
 
+it("should navigate between the fields on separate lines in RTL", async () => {
+	const t = await setup({ value: calendarDate, locale: "ar-EG" });
+	(t.root.element() as HTMLElement).style.direction = "rtl";
+
+	const segments = [t.start.day, t.start.month, t.start.year, t.end.day, t.end.month, t.end.year];
+
+	await t.start.day.click();
+	for (const segment of segments) {
+		await expect.element(segment).toHaveFocus();
+		await userEvent.keyboard(kbd.ARROW_LEFT);
+	}
+	for (const segment of segments.reverse()) {
+		await expect.element(segment).toHaveFocus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+	}
+});
+
 it("should respect `bind:value` to the value", async () => {
 	const t = await setup({ value: calendarDate });
 	await expect.element(t.start.value).toMatchTextContent(calendarDate.start.toString());
