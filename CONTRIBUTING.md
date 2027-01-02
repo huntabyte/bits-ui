@@ -24,9 +24,9 @@ Please review our [Code of Conduct](./CODE_OF_CONDUCT.md) before contributing. W
 
 There are many ways to contribute to Bits UI:
 
-- **Reporting Bugs:** If you find a bug, please report it! See [Reporting Bugs](#reporting-bugs) below.
-- **Suggesting Features:** Have an idea for a new feature or improvement? Share it with us! See [Suggesting Features](#suggesting-features) below.
-- **Submitting Code:** Contribute code by fixing bugs, implementing features, or improving documentation. See [Submitting Code (Pull Requests)](#submitting-code-pull-requests) below.
+- **Reporting Bugs:** If you find a bug, please report it! See [Reporting Bugs](#3-reporting-bugs) below.
+- **Suggesting Features:** Have an idea for a new feature or improvement? Share it with us! See [Suggesting Features](#4-suggesting-features) below.
+- **Submitting Code:** Contribute code by fixing bugs, implementing features, or improving documentation. See [Submitting Code (Pull Requests)](#5-submitting-code-pull-requests) below.
 - **Improving Documentation:** Help us make the documentation clearer, more comprehensive, and easier to understand.
 - **Answering Questions:** Help other users in the community by answering questions in GitHub Discussions.
 - **Testing:** Help test new features and releases to ensure quality.
@@ -46,7 +46,7 @@ If the bug hasn't been reported and you're using the latest version, please open
 - **Describe Expected vs. Actual Behavior:** Clearly state what you expected to happen and what actually happened.
 - **Include Error Messages:** If there are any error messages, include the full text.
 
-**Important:** Follow our [Issue and Feature Request Policy](#issue-and-feature-request-policy) - Issues are for _bugs only_.
+**Important:** Follow our [Issue and Feature Request Policy](#9-issue-and-feature-request-policy) - Issues are for _bugs only_.
 
 ## 4. Suggesting Features
 
@@ -57,7 +57,7 @@ We welcome feature suggestions! To suggest a new feature:
 3.  **Engage with the Community:** Respond to feedback and questions from the community.
 4.  **Refine the Proposal:** Based on the discussion, refine your proposal and address any concerns.
 
-**Important:** Read our [Issue and Feature Request Policy](#issue-and-feature-request-policy) to understand how we handle feature requests.
+**Important:** Read our [Issue and Feature Request Policy](#9-issue-and-feature-request-policy) to understand how we handle feature requests.
 
 ## 5. Submitting Code (Pull Requests)
 
@@ -66,7 +66,7 @@ We encourage contributions via pull requests (PRs)! Here's the process:
 1.  **Fork the Repository:** Create a fork of the Bits UI repository on your own GitHub account.
 2.  **Clone Your Fork:** Clone your forked repository to your local machine.
 3.  **Create a Branch:** Create a new branch for your feature or bug fix. Use a descriptive name (e.g., `fix/button-hover-bug`, `feat/add-accordion-component`). **Do not submit pull requests from your `main` branch.**
-4.  **Make Your Changes:** Implement your changes, following the [Coding Style](#coding-style) guidelines.
+4.  **Make Your Changes:** Implement your changes, following the [Coding Style](#7-coding-style) guidelines.
 5.  **Write Tests:** If you're adding a new feature or fixing a bug, write tests to ensure the code works as expected and doesn't introduce regressions.
 6.  **Run Tests:** Make sure all tests pass before submitting your PR.
 7.  **Commit Your Changes:** Commit your changes with clear and descriptive messages. While we don't strictly enforce Conventional Commits, strive for concise and informative commit messages.
