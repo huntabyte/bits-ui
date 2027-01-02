@@ -361,8 +361,7 @@ class SliderSingleRootState extends SliderBaseRootState {
 	};
 
 	handlePointerUp = () => {
-		if (this.opts.disabled.current) return;
-		if (this.isActive) {
+		if (this.isActive && !this.opts.disabled.current) {
 			this.opts.onValueCommit.current(untrack(() => this.opts.value.current));
 		}
 		this.isActive = false;
@@ -669,8 +668,7 @@ class SliderMultiRootState extends SliderBaseRootState {
 	};
 
 	handlePointerUp = () => {
-		if (this.opts.disabled.current) return;
-		if (this.isActive) {
+		if (this.isActive && !this.opts.disabled.current) {
 			this.opts.onValueCommit.current(untrack(() => this.opts.value.current));
 		}
 		this.isActive = false;

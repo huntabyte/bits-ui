@@ -667,8 +667,7 @@ export class DateFieldRootState {
 						prev.dayPeriod = dayPeriodHint;
 					} else {
 						const dayPeriod = this.formatter.dayPeriod(
-							dateRef.set({ hour: Number.parseInt(next) }),
-							this.hourCycle.current
+							dateRef.set({ hour: Number.parseInt(next) })
 						);
 						if (dayPeriod === "AM" || dayPeriod === "PM") {
 							prev.dayPeriod = dayPeriod;

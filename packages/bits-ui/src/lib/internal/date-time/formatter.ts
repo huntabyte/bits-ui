@@ -1,6 +1,6 @@
 import { DateFormatter, type DateValue } from "@internationalized/date";
 import { hasTime, isZonedDateTime, toDate } from "./utils.js";
-import type { HourCycle, TimeValue } from "#lib/shared/date/types.js";
+import type { TimeValue } from "#lib/shared/date/types.js";
 import { convertTimeValueToDateValue } from "./field/time-helpers.js";
 import type { ReadableBox } from "svelte-toolbelt";
 
@@ -103,17 +103,9 @@ export function createFormatter(opts: CreateFormatterOptions) {
 		return new DateFormatter(locale, { weekday: length }).format(date);
 	}
 
-	function dayPeriod(date: DateValue, hourCycle: HourCycle | undefined = undefined) {
-		const parts = toParts(date, {
-			hour: "numeric",
-			minute: "numeric",
-			hourCycle: hourCycle === 24 ? "h23" : undefined,
-		});
-		const value = parts.find((p) => p.type === "dayPeriod")?.value;
-		if (value === "PM") {
-			return "PM";
-		}
-		return "AM";
+	// read from the value's own hour, since the localized text differs per locale ("pm", "오후")
+	function dayPeriod(date: DateValue) {
+		return "hour" in date && date.hour >= 12 ? "PM" : "AM";
 	}
 
 	function part(
@@ -176,15 +168,8 @@ export function createTimeFormatter(initialLocale: string) {
 		}
 	}
 
-	function dayPeriod(time: TimeValue, hourCycle: HourCycle | undefined = undefined) {
-		const parts = toParts(time, {
-			hour: "numeric",
-			minute: "numeric",
-			hourCycle: hourCycle === 24 ? "h23" : undefined,
-		});
-		const value = parts.find((p) => p.type === "dayPeriod")?.value;
-		if (value === "PM") return "PM";
-		return "AM";
+	function dayPeriod(time: TimeValue) {
+		return time.hour >= 12 ? "PM" : "AM";
 	}
 
 	function part(

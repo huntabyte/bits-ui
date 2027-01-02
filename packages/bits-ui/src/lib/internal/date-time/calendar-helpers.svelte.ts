@@ -29,7 +29,9 @@ import type { Formatter } from "./formatter.js";
 import { createBitsAttrs, boolToEmptyStrOrUndef } from "#lib/internal/attrs.js";
 import { chunk, isValidIndex } from "#lib/internal/arrays.js";
 import { isBrowser, isHTMLElement } from "#lib/internal/is.js";
+import { getDirectionalKeys } from "#lib/internal/get-directional-keys.js";
 import { kbd } from "#lib/internal/kbd.js";
+import { getElemDirection } from "#lib/internal/locale.js";
 import type { DateMatcher, Month } from "#lib/shared/index.js";
 import { watch } from "runed";
 
@@ -444,16 +446,21 @@ export function handleCalendarKeydown({
 
 	event.preventDefault();
 
-	const kbdFocusMap: Record<(typeof ARROW_KEYS)[number], number> = {
+	// in RTL the days run from right to left, so the left arrow goes to the next day
+	// (read from the parent, as a `dir` on the day itself doesn't change the layout)
+	const { nextKey, prevKey } = getDirectionalKeys(
+		getElemDirection(currentCell.parentElement ?? currentCell)
+	);
+	const kbdFocusMap: Record<string, number> = {
 		[kbd.ARROW_DOWN]: 7,
 		[kbd.ARROW_UP]: -7,
-		[kbd.ARROW_LEFT]: -1,
-		[kbd.ARROW_RIGHT]: 1,
+		[prevKey]: -1,
+		[nextKey]: 1,
 	};
 
 	// oxlint-disable-next-line no-explicit-any
 	if (ARROW_KEYS.includes(event.key as any)) {
-		const add = kbdFocusMap[event.key as (typeof ARROW_KEYS)[number]];
+		const add = kbdFocusMap[event.key];
 		if (add !== undefined) {
 			shiftFocus(currentCell, add);
 		}

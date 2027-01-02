@@ -4,6 +4,7 @@
 	export type CalendarSingleTestProps = CalendarSingleRootProps & {
 		prevLabel?: string;
 		nextLabel?: string;
+		dayDir?: "ltr" | "rtl";
 	};
 </script>
 
@@ -14,6 +15,7 @@
 		type: _type = "single",
 		prevLabel,
 		nextLabel,
+		dayDir,
 		...restProps
 	}: CalendarSingleTestProps = $props();
 
@@ -63,6 +65,7 @@
 											data-testid="cell-{date.month}-{d}"
 										>
 											<Calendar.Day
+												dir={dayDir}
 												data-testid="date-{date.month}-{date.day}"
 											>
 												{date.day}

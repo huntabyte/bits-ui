@@ -1332,8 +1332,8 @@ describe("date field", () => {
 			return new CalendarDateTime(2026, 3, 11, hour, 30, 0, 0);
 		}
 
-		async function setupDayPeriod(value: CalendarDateTime) {
-			const t = await setup({ value });
+		async function setupDayPeriod(value: CalendarDateTime, locale?: string) {
+			const t = await setup({ value, locale });
 			const { getHour, getMinute, getDayPeriod } = getTimeSegments(page.getByTestId);
 			return { ...t, hour: getHour(), minute: getMinute(), dayPeriod: getDayPeriod() };
 		}
@@ -1432,6 +1432,41 @@ describe("date field", () => {
 			await expect.element(t.hour).toMatchTextContent("01");
 			await expect.element(t.dayPeriod).toMatchTextContent("PM");
 			await expect.element(t.value).toMatchTextContent("2026-03-11T13:30");
+		});
+
+		describe.each([
+			{ locale: "en-AU", am: "am", pm: "pm" },
+			{ locale: "ko", am: "오전", pm: "오후" },
+			{ locale: "es-MX", am: "a.m.", pm: "p.m." },
+		])("in a locale that doesn't write it as AM/PM - $locale", ({ locale, am, pm }) => {
+			it("should expose PM for a PM value", async () => {
+				const t = await setupDayPeriod(at(13), locale);
+
+				await expect.element(t.dayPeriod).toHaveTextContent(pm);
+				await expect.element(t.dayPeriod).toHaveAttribute("aria-valuetext", "PM");
+				await expect.element(t.dayPeriod).toHaveAttribute("aria-valuenow", "12");
+			});
+
+			it("should move a PM value to AM and back with the arrow keys", async () => {
+				const t = await setupDayPeriod(at(13), locale);
+
+				await t.dayPeriod.click();
+				await userEvent.keyboard(kbd.ARROW_UP);
+				await expect.element(t.dayPeriod).toHaveTextContent(am);
+				await expect.element(t.value).toHaveTextContent("2026-03-11T01:30:00");
+				await userEvent.keyboard(kbd.ARROW_DOWN);
+				await expect.element(t.dayPeriod).toHaveTextContent(pm);
+				await expect.element(t.value).toHaveTextContent("2026-03-11T13:30:00");
+			});
+
+			it("should keep PM when typing the hour", async () => {
+				const t = await setupDayPeriod(at(13), locale);
+
+				await t.hour.click();
+				await userEvent.keyboard("{2}");
+				await expect.element(t.dayPeriod).toHaveTextContent(pm);
+				await expect.element(t.value).toHaveTextContent("2026-03-11T14:30:00");
+			});
 		});
 
 		async function setupEmpty() {

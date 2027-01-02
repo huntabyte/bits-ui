@@ -574,8 +574,7 @@ export class TimeFieldRootState<T extends TimeValue = Time> {
 					prev.dayPeriod = dayPeriodHint;
 				} else {
 					const dayPeriod = this.formatter.dayPeriod(
-						this.timeRef.set({ hour: Number.parseInt(next) }),
-						this.hourCycle
+						this.timeRef.set({ hour: Number.parseInt(next) })
 					);
 					if (dayPeriod === "AM" || dayPeriod === "PM") {
 						prev.dayPeriod = dayPeriod;

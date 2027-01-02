@@ -200,12 +200,10 @@ function createContentArr(props: CreateContentArrProps) {
 	const parts = formatter.toParts(dateRef, opts);
 
 	// `dateRef` is the placeholder until every segment is filled, so the day period has
-	// to be formatted from the segments instead. The typed hour comes first because the
-	// `dayPeriod` segment is synced as "AM" in locales that don't write it as "AM"/"PM".
+	// to be formatted from the `dayPeriod` segment instead.
 	let dayPeriodParts = parts;
 	if ("hour" in segmentValues && segmentValues.dayPeriod && "hour" in dateRef) {
-		const hour =
-			segmentValues.hour ?? setDayPeriodOfHour(`${dateRef.hour}`, segmentValues.dayPeriod);
+		const hour = setDayPeriodOfHour(`${dateRef.hour}`, segmentValues.dayPeriod);
 		dayPeriodParts = formatter.toParts(dateRef.set({ hour: Number.parseInt(hour) }), opts);
 	}
 	const dayPeriod = dayPeriodParts.find((part) => part.type === "dayPeriod")?.value;
