@@ -209,6 +209,19 @@ it("should navigate segments using the arrow keys", async () => {
 	await expect.element(t.getHour()).toHaveFocus();
 });
 
+it("should follow the layout with the arrow keys in RTL", async () => {
+	const t = await setup({ value: new Time(14, 30), locale: "he" });
+	const input = t.input.element() as HTMLElement;
+	input.style.direction = "rtl";
+	input.style.display = "flex";
+
+	await t.getHour().click();
+	await userEvent.keyboard(kbd.ARROW_LEFT);
+	await expect.element(t.getMinute()).toHaveFocus();
+	await userEvent.keyboard(kbd.ARROW_RIGHT);
+	await expect.element(t.getHour()).toHaveFocus();
+});
+
 it("should navigate the segments using tab", async () => {
 	const t = await setup({
 		value: zonedDateTime,
