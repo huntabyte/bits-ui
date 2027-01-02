@@ -380,6 +380,44 @@ it("should preserve the AM day period when typing the hour in 12h mode", async (
 	await expect.element(t.value).toMatchTextContent("2026-03-11T01:00");
 });
 
+describe.each([
+	{ locale: "en-AU" },
+	{ locale: "hi" },
+	{ locale: "ko" },
+	{ locale: "zh-TW" },
+	{ locale: "ar-AE" },
+	{ locale: "ar-EG", hourCycle: 12 as const },
+])("day period in a locale that doesn't write it as AM/PM - $locale", (props) => {
+	it("should show PM for a PM value", async () => {
+		const t = await setup({ ...props, value: new Time(13, 30) });
+
+		await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+		await expect.element(t.getDayPeriod()).toHaveAttribute("aria-valuetext", "PM");
+		await expect.element(t.value).toHaveTextContent("13:30:00");
+	});
+
+	it("should move a PM value to AM and back with the arrow keys", async () => {
+		const t = await setup({ ...props, value: new Time(13, 30) });
+
+		await t.getDayPeriod().click();
+		await userEvent.keyboard(kbd.ARROW_UP);
+		await expect.element(t.getDayPeriod()).toHaveTextContent("AM");
+		await expect.element(t.value).toHaveTextContent("01:30:00");
+		await userEvent.keyboard(kbd.ARROW_DOWN);
+		await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+		await expect.element(t.value).toHaveTextContent("13:30:00");
+	});
+
+	it("should keep PM when typing the hour", async () => {
+		const t = await setup({ ...props, value: new Time(13, 30) });
+
+		await t.getHour().click();
+		await userEvent.keyboard("{2}");
+		await expect.element(t.getDayPeriod()).toHaveTextContent("PM");
+		await expect.element(t.value).toHaveTextContent("14:30:00");
+	});
+});
+
 it("should keep 24 hour semantics when typing the hour with hourCycle 24", async () => {
 	const t = await setup({
 		value: new CalendarDateTime(2026, 3, 11, 14, 0, 0, 0),
