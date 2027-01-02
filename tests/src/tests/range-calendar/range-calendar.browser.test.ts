@@ -278,6 +278,23 @@ it("should preserve the weekday when moving vertically across the month edge pas
 	await expect.element(heading).toMatchTextContent("October 2026");
 });
 
+it.each([
+	{ dir: "ltr", nextKey: kbd.ARROW_RIGHT, prevKey: kbd.ARROW_LEFT },
+	{ dir: "rtl", nextKey: kbd.ARROW_LEFT, prevKey: kbd.ARROW_RIGHT },
+] as const)(
+	"should follow the $dir layout with the horizontal arrow keys",
+	async ({ dir, nextKey, prevKey }) => {
+		await setup({ value: calendarDateRange, dir });
+		const start = page.getByTestId("date-1-20");
+		(start.element() as HTMLElement).focus();
+		await expect.element(start).toHaveFocus();
+		await userEvent.keyboard(nextKey);
+		await expect.element(page.getByTestId("date-1-21")).toHaveFocus();
+		await userEvent.keyboard(prevKey);
+		await expect.element(start).toHaveFocus();
+	}
+);
+
 it("should not navigate before `minValue` (with keyboard)", async () => {
 	await setup({
 		value: calendarDateRange,

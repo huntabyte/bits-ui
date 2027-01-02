@@ -323,6 +323,43 @@ describe("type='single'", () => {
 			await expect.element(page.getByTestId("date-11-10")).toHaveFocus();
 		});
 
+		it.each([
+			{ dir: "ltr", nextKey: kbd.ARROW_RIGHT, prevKey: kbd.ARROW_LEFT },
+			{ dir: "rtl", nextKey: kbd.ARROW_LEFT, prevKey: kbd.ARROW_RIGHT },
+		] as const)(
+			"should follow the $dir layout with the horizontal arrow keys",
+			async ({ dir, nextKey, prevKey }) => {
+				await setup({ value: new CalendarDate(1980, 1, 30), dir });
+				const heading = page.getByTestId("heading");
+				await focusAndExpectToHaveFocus(page.getByTestId("date-1-30"));
+				await userEvent.keyboard(nextKey);
+				await expect.element(page.getByTestId("date-1-31")).toHaveFocus();
+				await userEvent.keyboard(nextKey);
+				await expect.element(page.getByTestId("date-2-1")).toHaveFocus();
+				await expect.element(heading).toMatchTextContent("February 1980");
+				await userEvent.keyboard(prevKey);
+				await expect.element(page.getByTestId("date-1-31")).toHaveFocus();
+				await expect.element(heading).toMatchTextContent("January 1980");
+				await userEvent.keyboard(kbd.ARROW_UP);
+				await expect.element(page.getByTestId("date-1-24")).toHaveFocus();
+				await userEvent.keyboard(kbd.ARROW_DOWN);
+				await expect.element(page.getByTestId("date-1-31")).toHaveFocus();
+			}
+		);
+
+		it.each([
+			{ dir: "ltr", dayDir: "rtl", nextKey: kbd.ARROW_RIGHT },
+			{ dir: "rtl", dayDir: "ltr", nextKey: kbd.ARROW_LEFT },
+		] as const)(
+			"should ignore `dir` on the day when moving horizontally in $dir",
+			async ({ dir, dayDir, nextKey }) => {
+				await setup({ value: calendarDate, dir, dayDir });
+				await focusAndExpectToHaveFocus(page.getByTestId("date-1-20"));
+				await userEvent.keyboard(nextKey);
+				await expect.element(page.getByTestId("date-1-21")).toHaveFocus();
+			}
+		);
+
 		it("should not navigate before `minValue` (with keyboard)", async () => {
 			await setup({
 				value: calendarDate,
