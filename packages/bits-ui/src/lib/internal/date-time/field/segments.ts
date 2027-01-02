@@ -1,6 +1,7 @@
 import { isAnySegmentPart } from "./helpers.js";
 import { isHTMLElement } from "#lib/internal/is.js";
 import { kbd } from "#lib/internal/kbd.js";
+import { getElemDirection } from "#lib/internal/locale.js";
 
 /**
  * Handles segment navigation based on the provided keyboard event and field ID.
@@ -9,33 +10,48 @@ import { kbd } from "#lib/internal/kbd.js";
  * @param fieldNode - The ID of the field we're navigating within
  */
 export function handleSegmentNavigation(e: KeyboardEvent, fieldNode: HTMLElement | null) {
-	const currentTarget = e.currentTarget;
-	if (!isHTMLElement(currentTarget)) return;
-
-	const { prev, next } = getPrevNextSegments(currentTarget, fieldNode);
-
-	if (e.key === kbd.ARROW_LEFT) {
-		if (!prev) return;
-		prev.focus();
-	} else if (e.key === kbd.ARROW_RIGHT) {
-		if (!next) return;
-		next.focus();
-	}
+	focusSegmentBeside(e, fieldNode, getSegments(fieldNode));
 }
 
 export function handleTimeSegmentNavigation(e: KeyboardEvent, fieldNode: HTMLElement | null) {
-	const currentTarget = e.currentTarget;
-	if (!isHTMLElement(currentTarget)) return;
+	focusSegmentBeside(e, fieldNode, getTimeSegments(fieldNode));
+}
 
-	const { prev, next } = getPrevNextTimeSegments(currentTarget, fieldNode);
+function focusSegmentBeside(
+	e: KeyboardEvent,
+	fieldNode: HTMLElement | null,
+	segments: HTMLElement[]
+) {
+	const currentTarget = e.currentTarget;
+	if (!fieldNode || !isHTMLElement(currentTarget)) return;
+
+	const ordered = getElemDirection(fieldNode) === "rtl" ? sortByPosition(segments) : segments;
 
 	if (e.key === kbd.ARROW_LEFT) {
-		if (!prev) return;
-		prev.focus();
+		getPrevSegment(currentTarget, ordered)?.focus();
 	} else if (e.key === kbd.ARROW_RIGHT) {
-		if (!next) return;
-		next.focus();
+		getNextSegment(currentTarget, ordered)?.focus();
 	}
+}
+
+/**
+ * Sorts the segments of an RTL field from left to right, the last line first.
+ *
+ * Reversing them isn't enough, as not every RTL field runs from right to left: an Arabic
+ * date does, but inline segments of a Hebrew date or of a time keep the order of the digits.
+ *
+ * @param segments - The list of segments to sort
+ */
+function sortByPosition(segments: HTMLElement[]) {
+	return segments
+		.map((node) => ({ node, rect: node.getBoundingClientRect() }))
+		.sort((a, b) => {
+			const middle = a.rect.top + a.rect.height / 2;
+			if (middle < b.rect.top) return 1;
+			if (middle > b.rect.bottom) return -1;
+			return a.rect.left - b.rect.left;
+		})
+		.map(({ node }) => node);
 }
 
 /**
