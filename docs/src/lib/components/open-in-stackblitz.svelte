@@ -12,6 +12,7 @@
 		<Tooltip.Root delayDuration={0}>
 			<Tooltip.Trigger
 				onclick={() => openInStackBlitz(demoName, componentName)}
+				aria-label="Open in StackBlitz"
 				class="group inline-flex size-9 cursor-pointer items-center justify-center rounded-lg ring-dark ring-offset-background hover:bg-muted focus-visible:ring-2 focus-visible:ring-dark focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden"
 			>
 				<Stackblitz class="size-[18px] text-foreground/30 group-hover:text-foreground" />
