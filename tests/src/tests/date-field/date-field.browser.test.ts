@@ -262,6 +262,33 @@ describe("date field", () => {
 		await expect.element(t.month).toHaveFocus();
 	});
 
+	it.each([
+		{ locale: "ar-EG", display: "block", order: ["year", "month", "day"] },
+		// the digits of an inline Hebrew date run from left to right
+		{ locale: "he", display: "block", order: ["day", "month", "year"] },
+		{ locale: "he", display: "flex", order: ["year", "month", "day"] },
+	])(
+		"should follow the layout with the arrow keys in RTL - `$locale` $display",
+		async ({ locale, display, order }) => {
+			const t = await setup({ value: calendarDate, locale });
+			const input = t.input.element() as HTMLElement;
+			input.style.direction = "rtl";
+			input.style.display = display;
+
+			const [left, middle, right] = order.map((part) => page.getByTestId(part));
+
+			await left.click();
+			await userEvent.keyboard(kbd.ARROW_RIGHT);
+			await expect.element(middle).toHaveFocus();
+			await userEvent.keyboard(kbd.ARROW_RIGHT);
+			await expect.element(right).toHaveFocus();
+			await userEvent.keyboard(kbd.ARROW_LEFT);
+			await expect.element(middle).toHaveFocus();
+			await userEvent.keyboard(kbd.ARROW_LEFT);
+			await expect.element(left).toHaveFocus();
+		}
+	);
+
 	it("should navigate the segments using tab", async () => {
 		const t = await setup({
 			value: zonedDateTime,
