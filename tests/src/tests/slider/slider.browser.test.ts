@@ -620,6 +620,20 @@ describe("slider (value=[3,6], min=0, max=10, step=3)", () => {
 			expect(ticks[i]).not.toHaveAttribute("data-bounded");
 		}
 	});
+
+	it("should have a data-selected attribute only on the ticks with a thumb", async () => {
+		const t = await setup(props, "range");
+
+		const isSelected = () =>
+			t.getAllByTestId("tick").map((tick) => tick.element().hasAttribute("data-selected"));
+
+		expect(isSelected()).toEqual([false, true, true, false]);
+
+		(page.getByTestId("thumb-1").element() as HTMLElement).focus();
+		await userEvent.keyboard(kbd.ARROW_RIGHT);
+
+		await vi.waitFor(() => expect(isSelected()).toEqual([false, true, false, true]));
+	});
 });
 
 describe("slider changing options after building", () => {
