@@ -240,7 +240,7 @@ You can specify specific dates that are unavailable for selection by using the `
 ```svelte
 <script lang="ts">
   import { Calendar } from "bits-ui";
-  import { today, getLocalTimeZone, isNotNull } from "@internationalized/date";
+  import { today, getLocalTimeZone, type DateValue } from "@internationalized/date";
 
   const todayDate = today(getLocalTimeZone());
   const tomorrow = todayDate.add({ days: 1 });
@@ -262,7 +262,7 @@ You can specify specific dates that are disabled for selection by using the `isD
 ```svelte
 <script lang="ts">
   import { Calendar } from "bits-ui";
-  import { today, getLocalTimeZone, isNotNull } from "@internationalized/date";
+  import { today, getLocalTimeZone, type DateValue } from "@internationalized/date";
 
   const todayDate = today(getLocalTimeZone());
   const tomorrow = todayDate.add({ days: 1 });
